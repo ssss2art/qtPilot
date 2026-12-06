@@ -141,6 +141,12 @@ void TestAdminInjection::testElevatedLaunchAndConnect() {
       QStringLiteral("--detach"),
       m_testAppPath,
   });
+  // ctest sets QTPILOT_ENABLED=0 so this test process runs without a probe. The
+  // launcher passes its environment on to test_app, where the injected probe
+  // would read the same 0 and stay off, so it never announces.
+  QProcessEnvironment launcherEnv = QProcessEnvironment::systemEnvironment();
+  launcherEnv.remove(QStringLiteral("QTPILOT_ENABLED"));
+  launcher.setProcessEnvironment(launcherEnv);
   launcher.start();
   QEXPECT_THAT(launcher.waitForFinished(30000), IsTrue());
   QEXPECT_THAT(launcher.exitCode(), Eq(0));
