@@ -253,7 +253,8 @@ qtPilot::expected<KeyCombo, QString> KeyNameMapper::parseKeyComboExpected(const 
   for (const QString& part : parts | std::views::take(parts.size() - 1)) {
     const QString mod = part.trimmed().toLower();
     if (mod.isEmpty()) {
-      return qtPilot::unexpected(QStringLiteral("Empty modifier segment in combo: '%1'").arg(combo));
+      return qtPilot::unexpected(
+          QStringLiteral("Empty modifier segment in combo: '%1'").arg(combo));
     }
     auto it = modMap.find(mod);
     if (it == modMap.end()) {

@@ -3,12 +3,12 @@
 
 #include "core/compat_expected.h"
 
-#include <QString>
-#include <QtTest>
-
 #include <memory>
 #include <string>
 #include <utility>
+
+#include <QString>
+#include <QtTest>
 
 /// Tests for the std::expected stand-in used where the standard library has
 /// no monadic <expected> (GCC 10/11/12 on long-term-support Linux targets).
@@ -21,12 +21,14 @@ namespace fallback = qtPilot::expected_fallback;
 namespace {
 
 fallback::expected<int, QString> parsePositive(int value) {
-  if (value <= 0) return fallback::unexpected(QStringLiteral("not positive"));
+  if (value <= 0)
+    return fallback::unexpected(QStringLiteral("not positive"));
   return value;
 }
 
 fallback::expected<void, QString> requireEven(int value) {
-  if (value % 2 != 0) return fallback::unexpected(QStringLiteral("odd"));
+  if (value % 2 != 0)
+    return fallback::unexpected(QStringLiteral("odd"));
   return {};
 }
 
@@ -94,7 +96,9 @@ class TestCompatExpected : public QObject {
   }
 
   void andThenChainsValuesAndPassesErrorsThrough() {
-    const auto doubled = [](int v) -> fallback::expected<QString, QString> { return QString::number(v * 2); };
+    const auto doubled = [](int v) -> fallback::expected<QString, QString> {
+      return QString::number(v * 2);
+    };
     QCOMPARE(parsePositive(4).and_then(doubled).value(), QStringLiteral("8"));
     const auto failed = parsePositive(0).and_then(doubled);
     QVERIFY(!failed.has_value());
@@ -104,10 +108,12 @@ class TestCompatExpected : public QObject {
   void transformMapsTheValueAndCanProduceVoid() {
     QCOMPARE(parsePositive(4).transform([](int v) { return v + 1; }).value(), 5);
     int seen = 0;
-    const fallback::expected<void, QString> done = parsePositive(6).transform([&seen](int v) { seen = v; });
+    const fallback::expected<void, QString> done =
+        parsePositive(6).transform([&seen](int v) { seen = v; });
     QVERIFY(done.has_value());
     QCOMPARE(seen, 6);
-    QCOMPARE(parsePositive(0).transform([](int v) { return v + 1; }).error(), QStringLiteral("not positive"));
+    QCOMPARE(parsePositive(0).transform([](int v) { return v + 1; }).error(),
+             QStringLiteral("not positive"));
   }
 
   void transformErrorMapsOnlyTheError() {
@@ -131,16 +137,23 @@ class TestCompatExpected : public QObject {
   }
 
   void voidMonadicOperations() {
-    QCOMPARE(requireEven(2).and_then([]() -> fallback::expected<int, QString> { return 10; }).value(), 10);
-    QCOMPARE(requireEven(3).and_then([]() -> fallback::expected<int, QString> { return 10; }).error(), QStringLiteral("odd"));
+    QCOMPARE(
+        requireEven(2).and_then([]() -> fallback::expected<int, QString> { return 10; }).value(),
+        10);
+    QCOMPARE(
+        requireEven(3).and_then([]() -> fallback::expected<int, QString> { return 10; }).error(),
+        QStringLiteral("odd"));
     QCOMPARE(requireEven(2).transform([]() { return 11; }).value(), 11);
     QCOMPARE(requireEven(3).transform_error([](const QString& m) { return m.size(); }).error(), 3);
-    QVERIFY(requireEven(3).or_else([](const QString&) -> fallback::expected<void, QString> { return {}; }).has_value());
+    QVERIFY(requireEven(3)
+                .or_else([](const QString&) -> fallback::expected<void, QString> { return {}; })
+                .has_value());
   }
 
   void rvalueAndThenMovesTheValueIntoTheContinuation() {
     fallback::expected<std::unique_ptr<int>, QString> e = std::make_unique<int>(8);
-    const auto out = std::move(e).and_then([](std::unique_ptr<int> p) -> fallback::expected<int, QString> { return *p; });
+    const auto out = std::move(e).and_then(
+        [](std::unique_ptr<int> p) -> fallback::expected<int, QString> { return *p; });
     QCOMPARE(out.value(), 8);
   }
 

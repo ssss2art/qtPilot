@@ -151,8 +151,8 @@ SignalMonitor::~SignalMonitor() {
 }
 
 qtPilot::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QString& requestedId,
-                                                                     const QString& signalName,
-                                                                     bool exclusive) {
+                                                                         const QString& signalName,
+                                                                         bool exclusive) {
   // Resolve the way every other object parameter does, so a symbolic name or numeric id works
   // here too; replay checkpoints subscribe with the same id their contract's properties use.
   auto objRes = ObjectResolver::resolveExpected(requestedId);

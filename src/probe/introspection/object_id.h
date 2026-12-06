@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "core/probe.h"  // For QTPILOT_EXPORT
-
 #include "core/compat_expected.h"
+#include "core/probe.h"  // For QTPILOT_EXPORT
 
 #include <QJsonObject>
 #include <QObject>
@@ -135,7 +134,7 @@ QTPILOT_EXPORT QObject* findByObjectId(const QString& id, QObject* root = nullpt
 /// @param root Starting point for search (nullptr = search all top-level objects).
 /// @return The object, or an error description.
 QTPILOT_EXPORT qtPilot::expected<QObject*, QString> findByObjectIdExpected(const QString& id,
-                                                                       QObject* root = nullptr);
+                                                                           QObject* root = nullptr);
 
 /// @brief Serialize an object tree to JSON.
 ///

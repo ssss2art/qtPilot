@@ -3,10 +3,10 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "transport/jsonrpc_handler.h"  // For QTPILOT_EXPORT
 
 #include <atomic>
-#include "core/compat_expected.h"
 
 #include <QHash>
 #include <QMutex>

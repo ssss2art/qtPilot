@@ -348,7 +348,7 @@ void ObjectRegistry::unregisterObject(QObject* obj) {
 }
 
 qtPilot::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(const QString& name,
-                                                                          QObject* root) {
+                                                                              QObject* root) {
   if (name.isEmpty()) {
     return qtPilot::unexpected(QStringLiteral("Object name is empty"));
   }
@@ -364,7 +364,7 @@ qtPilot::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(co
       return found;
     }
     return qtPilot::unexpected(QStringLiteral("Object with name '%1' not found under root '%2'")
-                               .arg(name, root->objectName()));
+                                   .arg(name, root->objectName()));
   }
 
   for (QObject* obj : std::as_const(m_objects)) {
@@ -372,7 +372,8 @@ qtPilot::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(co
       return obj;
     }
   }
-  return qtPilot::unexpected(QStringLiteral("Object with name '%1' not found in registry").arg(name));
+  return qtPilot::unexpected(
+      QStringLiteral("Object with name '%1' not found in registry").arg(name));
 }
 
 QObject* ObjectRegistry::findByObjectName(const QString& name, QObject* root) {

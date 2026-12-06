@@ -54,9 +54,9 @@ JsonRpcException makeModifierError(const QJsonValue& offending, const QString& m
 /// Fold one name onto the accumulating flags, returning an unexpected JsonRpcException if
 /// unrecognised.
 qtPilot::expected<void, JsonRpcException> applyNameExpected(const QString& rawName,
-                                                        Qt::KeyboardModifiers& flags,
-                                                        const QJsonValue& offending,
-                                                        const QString& methodName) {
+                                                            Qt::KeyboardModifiers& flags,
+                                                            const QJsonValue& offending,
+                                                            const QString& methodName) {
   const QString name = rawName.trimmed().toLower();
   if (name.isEmpty()) {
     return qtPilot::unexpected(makeModifierError(

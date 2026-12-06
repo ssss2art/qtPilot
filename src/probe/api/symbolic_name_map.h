@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "transport/jsonrpc_handler.h"  // For QTPILOT_EXPORT
-
 #include "core/compat_expected.h"
+#include "transport/jsonrpc_handler.h"  // For QTPILOT_EXPORT
 
 #include <QHash>
 #include <QJsonArray>

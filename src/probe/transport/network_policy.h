@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "transport/bind_policy.h"
-
 #include "core/compat_expected.h"
+#include "transport/bind_policy.h"
 
 #include <QProcessEnvironment>
 #include <QString>

@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "core/qtpilot_export.h"
-
 #include "core/compat_expected.h"
+#include "core/qtpilot_export.h"
 
 #include <QHostAddress>
 

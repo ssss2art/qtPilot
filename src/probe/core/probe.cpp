@@ -262,7 +262,11 @@ bool Probe::initialize() {
   connect(m_server, &WebSocketServer::clientDisconnected, this, []() {
     ObjectResolver::clearNumericIds();
     ChromeModeApi::clearRefs();
-    SignalMonitor::instance()->clearSubscriptions();
+    // ~Probe stops the server during DLL unload, after SignalMonitor's Q_GLOBAL_STATIC
+    // (created after Probe's) is already destroyed and instance() returns nullptr
+    if (SignalMonitor* monitor = SignalMonitor::instance()) {
+      monitor->clearSubscriptions();
+    }
     NativeModeApi::releaseHeldMouse();
     ComputerUseModeApi::releaseHeldButtons();
   });

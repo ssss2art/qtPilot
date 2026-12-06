@@ -22,7 +22,8 @@ qtPilot::expected<OperatingProfile, QString> parseProfile(const QProcessEnvironm
 }
 }  // namespace
 
-qtPilot::expected<NetworkPolicy, QString> resolveNetworkPolicy(const QProcessEnvironment& environment) {
+qtPilot::expected<NetworkPolicy, QString> resolveNetworkPolicy(
+    const QProcessEnvironment& environment) {
   return parseProfile(environment)
       .and_then([&](OperatingProfile profile) -> qtPilot::expected<NetworkPolicy, QString> {
         NetworkPolicy policy;
@@ -36,14 +37,16 @@ qtPilot::expected<NetworkPolicy, QString> resolveNetworkPolicy(const QProcessEnv
         if (!bind.isEmpty()) {
           const auto exposure = parseExposure(bind);
           if (!exposure && profile != OperatingProfile::Legacy) {
-            return qtPilot::unexpected(QStringLiteral("Invalid bind setting for operating profile"));
+            return qtPilot::unexpected(
+                QStringLiteral("Invalid bind setting for operating profile"));
           }
           policy.exposure = exposure.value_or(NetworkExposure::Loopback);
         }
         if ((profile == OperatingProfile::Local && policy.exposure != NetworkExposure::Loopback) ||
             (profile == OperatingProfile::TrustedNetwork &&
              policy.exposure != NetworkExposure::Lan)) {
-          return qtPilot::unexpected(QStringLiteral("Explicit bind conflicts with operating profile"));
+          return qtPilot::unexpected(
+              QStringLiteral("Explicit bind conflicts with operating profile"));
         }
         for (const auto* name :
              {"QTPILOT_AUTH_TOKEN_FILE", "QTPILOT_TLS_CERT_FILE", "QTPILOT_TLS_KEY_FILE"}) {

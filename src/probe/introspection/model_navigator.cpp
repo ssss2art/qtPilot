@@ -168,7 +168,7 @@ void ModelNavigator::ensureFetched(QAbstractItemModel* model, const QModelIndex&
 }
 
 qtPilot::expected<QModelIndex, int> ModelNavigator::pathToIndexExpected(QAbstractItemModel* model,
-                                                                    const QList<int>& path) {
+                                                                        const QList<int>& path) {
   if (!model) {
     return qtPilot::unexpected(0);
   }
@@ -199,9 +199,8 @@ QModelIndex ModelNavigator::pathToIndex(QAbstractItemModel* model, const QList<i
   return *res;
 }
 
-qtPilot::expected<QModelIndex, int> ModelNavigator::textPathToIndexExpected(QAbstractItemModel* model,
-                                                                        const QStringList& itemPath,
-                                                                        int role, int matchColumn) {
+qtPilot::expected<QModelIndex, int> ModelNavigator::textPathToIndexExpected(
+    QAbstractItemModel* model, const QStringList& itemPath, int role, int matchColumn) {
   if (!model) {
     return qtPilot::unexpected(0);
   }
@@ -372,7 +371,7 @@ int ModelNavigator::resolveRoleName(QAbstractItemModel* model, const QString& ro
 }
 
 qtPilot::expected<int, QString> ModelNavigator::resolveRoleNameExpected(QAbstractItemModel* model,
-                                                                    const QString& roleName) {
+                                                                        const QString& roleName) {
   if (!model) {
     return qtPilot::unexpected(QStringLiteral("Model is null"));
   }

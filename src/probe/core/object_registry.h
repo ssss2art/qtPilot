@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/glob_pattern.h"
 #include "probe.h"  // For QTPILOT_EXPORT
 
 #include <atomic>
-#include "core/compat_expected.h"
 #include <mutex>
 
 #include <QHash>
@@ -90,7 +90,7 @@ class QTPILOT_EXPORT ObjectRegistry : public QObject {
   /// @param root Optional root object to search within (nullptr = all objects).
   /// @return The first matching object, or error description.
   qtPilot::expected<QObject*, QString> findByObjectNameExpected(const QString& name,
-                                                            QObject* root = nullptr);
+                                                                QObject* root = nullptr);
 
   /// @brief Find all objects of a given class name.
   /// @param className The class name to search for (e.g., "QPushButton").

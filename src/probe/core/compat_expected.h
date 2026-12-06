@@ -81,7 +81,8 @@ struct is_expected<expected<T, E>> : std::true_type {};
 
 template <class U, class Self>
 inline constexpr bool is_value_argument_v =
-    !std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> && !std::is_same_v<std::remove_cvref_t<U>, unexpect_t> &&
+    !std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
+    !std::is_same_v<std::remove_cvref_t<U>, unexpect_t> &&
     !std::is_same_v<std::remove_cvref_t<U>, Self> && !is_expected<std::remove_cvref_t<U>>::value &&
     !is_unexpected<std::remove_cvref_t<U>>::value;
 
@@ -101,7 +102,8 @@ class unexpected {
   constexpr explicit unexpected(Err&& error) : m_error(std::forward<Err>(error)) {}
 
   template <class... Args, std::enable_if_t<std::is_constructible_v<E, Args...>, int> = 0>
-  constexpr explicit unexpected(std::in_place_t, Args&&... args) : m_error(std::forward<Args>(args)...) {}
+  constexpr explicit unexpected(std::in_place_t, Args&&... args)
+      : m_error(std::forward<Args>(args)...) {}
 
   constexpr unexpected& operator=(const unexpected&) = default;
   constexpr unexpected& operator=(unexpected&&) = default;
@@ -142,7 +144,8 @@ class expected {
   constexpr expected(expected&&) = default;
 
   template <class U = T,
-            std::enable_if_t<detail::is_value_argument_v<U, expected> && std::is_constructible_v<T, U>, int> = 0>
+            std::enable_if_t<
+                detail::is_value_argument_v<U, expected> && std::is_constructible_v<T, U>, int> = 0>
   constexpr explicit(!std::is_convertible_v<U, T>) expected(U&& value)
       : m_storage(std::in_place_index<0>, std::forward<U>(value)) {}
 
@@ -152,16 +155,19 @@ class expected {
                              int> = 0>
   constexpr explicit(!std::is_convertible_v<const U&, T> || !std::is_convertible_v<const G&, E>)
       expected(const expected<U, G>& other)
-      : m_storage(other.has_value() ? storage_type(std::in_place_index<0>, *other)
-                                    : storage_type(std::in_place_index<1>, std::in_place, other.error())) {}
+      : m_storage(other.has_value()
+                      ? storage_type(std::in_place_index<0>, *other)
+                      : storage_type(std::in_place_index<1>, std::in_place, other.error())) {}
 
   template <class U, class G,
-            std::enable_if_t<!std::is_void_v<U> && std::is_constructible_v<T, U> && std::is_constructible_v<E, G>,
+            std::enable_if_t<!std::is_void_v<U> && std::is_constructible_v<T, U> &&
+                                 std::is_constructible_v<E, G>,
                              int> = 0>
-  constexpr explicit(!std::is_convertible_v<U, T> || !std::is_convertible_v<G, E>) expected(expected<U, G>&& other)
-      : m_storage(other.has_value()
-                      ? storage_type(std::in_place_index<0>, *std::move(other))
-                      : storage_type(std::in_place_index<1>, std::in_place, std::move(other).error())) {}
+  constexpr explicit(!std::is_convertible_v<U, T> || !std::is_convertible_v<G, E>)
+      expected(expected<U, G>&& other)
+      : m_storage(other.has_value() ? storage_type(std::in_place_index<0>, *std::move(other))
+                                    : storage_type(std::in_place_index<1>, std::in_place,
+                                                   std::move(other).error())) {}
 
   template <class G, std::enable_if_t<std::is_constructible_v<E, const G&>, int> = 0>
   constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>& error)
@@ -183,8 +189,8 @@ class expected {
   constexpr expected& operator=(expected&&) = default;
 
   template <class U = T,
-            std::enable_if_t<detail::is_value_argument_v<U, expected> && std::is_constructible_v<T, U> &&
-                                 std::is_assignable_v<T&, U>,
+            std::enable_if_t<detail::is_value_argument_v<U, expected> &&
+                                 std::is_constructible_v<T, U> && std::is_assignable_v<T&, U>,
                              int> = 0>
   constexpr expected& operator=(U&& value) {
     if (has_value()) {
@@ -220,29 +226,37 @@ class expected {
 
   constexpr const T& operator*() const& noexcept { return *std::get_if<0>(&m_storage); }
   constexpr T& operator*() & noexcept { return *std::get_if<0>(&m_storage); }
-  constexpr const T&& operator*() const&& noexcept { return std::move(*std::get_if<0>(&m_storage)); }
+  constexpr const T&& operator*() const&& noexcept {
+    return std::move(*std::get_if<0>(&m_storage));
+  }
   constexpr T&& operator*() && noexcept { return std::move(*std::get_if<0>(&m_storage)); }
 
   constexpr const T& value() const& {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
     return **this;
   }
   constexpr T& value() & {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
     return **this;
   }
   constexpr const T&& value() const&& {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::move(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::move(error()));
     return std::move(**this);
   }
   constexpr T&& value() && {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::move(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::move(error()));
     return std::move(**this);
   }
 
   constexpr const E& error() const& noexcept { return std::get_if<1>(&m_storage)->error(); }
   constexpr E& error() & noexcept { return std::get_if<1>(&m_storage)->error(); }
-  constexpr const E&& error() const&& noexcept { return std::move(std::get_if<1>(&m_storage)->error()); }
+  constexpr const E&& error() const&& noexcept {
+    return std::move(std::get_if<1>(&m_storage)->error());
+  }
   constexpr E&& error() && noexcept { return std::move(std::get_if<1>(&m_storage)->error()); }
 
   template <class U>
@@ -324,11 +338,14 @@ class expected {
 
   template <class T2, class E2, std::enable_if_t<!std::is_void_v<T2>, int> = 0>
   friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y) {
-    if (x.has_value() != y.has_value()) return false;
+    if (x.has_value() != y.has_value())
+      return false;
     return x.has_value() ? static_cast<bool>(*x == *y) : static_cast<bool>(x.error() == y.error());
   }
 
-  template <class T2, std::enable_if_t<!detail::is_expected<T2>::value && !detail::is_unexpected<T2>::value, int> = 0>
+  template <class T2,
+            std::enable_if_t<!detail::is_expected<T2>::value && !detail::is_unexpected<T2>::value,
+                             int> = 0>
   friend constexpr bool operator==(const expected& x, const T2& value) {
     return x.has_value() && static_cast<bool>(*x == value);
   }
@@ -342,32 +359,41 @@ class expected {
   template <class Self, class F,
             class U = std::remove_cvref_t<std::invoke_result_t<F, decltype(*std::declval<Self>())>>>
   static constexpr U andThenImpl(Self&& self, F&& f) {
-    if (self.has_value()) return std::invoke(std::forward<F>(f), *std::forward<Self>(self));
+    if (self.has_value())
+      return std::invoke(std::forward<F>(f), *std::forward<Self>(self));
     return U(unexpect, std::forward<Self>(self).error());
   }
 
-  template <class Self, class F, class U = std::remove_cv_t<std::invoke_result_t<F, decltype(*std::declval<Self>())>>>
+  template <class Self, class F,
+            class U = std::remove_cv_t<std::invoke_result_t<F, decltype(*std::declval<Self>())>>>
   static constexpr expected<U, E> transformImpl(Self&& self, F&& f) {
-    if (!self.has_value()) return expected<U, E>(unexpect, std::forward<Self>(self).error());
+    if (!self.has_value())
+      return expected<U, E>(unexpect, std::forward<Self>(self).error());
     if constexpr (std::is_void_v<U>) {
       std::invoke(std::forward<F>(f), *std::forward<Self>(self));
       return expected<U, E>();
     } else {
-      return expected<U, E>(std::in_place, std::invoke(std::forward<F>(f), *std::forward<Self>(self)));
+      return expected<U, E>(std::in_place,
+                            std::invoke(std::forward<F>(f), *std::forward<Self>(self)));
     }
   }
 
-  template <class Self, class F,
-            class G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
+  template <
+      class Self, class F,
+      class G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
   static constexpr expected<T, G> transformErrorImpl(Self&& self, F&& f) {
-    if (self.has_value()) return expected<T, G>(std::in_place, *std::forward<Self>(self));
-    return expected<T, G>(unexpect, std::invoke(std::forward<F>(f), std::forward<Self>(self).error()));
+    if (self.has_value())
+      return expected<T, G>(std::in_place, *std::forward<Self>(self));
+    return expected<T, G>(unexpect,
+                          std::invoke(std::forward<F>(f), std::forward<Self>(self).error()));
   }
 
   template <class Self, class F,
-            class V = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
+            class V = std::remove_cvref_t<
+                std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
   static constexpr V orElseImpl(Self&& self, F&& f) {
-    if (self.has_value()) return V(std::in_place, *std::forward<Self>(self));
+    if (self.has_value())
+      return V(std::in_place, *std::forward<Self>(self));
     return std::invoke(std::forward<F>(f), std::forward<Self>(self).error());
   }
 
@@ -392,13 +418,15 @@ class expected<void, E> {
 
   template <class G, std::enable_if_t<std::is_constructible_v<E, const G&>, int> = 0>
   constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const expected<void, G>& other)
-      : m_storage(other.has_value() ? storage_type(std::in_place_index<0>)
-                                    : storage_type(std::in_place_index<1>, std::in_place, other.error())) {}
+      : m_storage(other.has_value()
+                      ? storage_type(std::in_place_index<0>)
+                      : storage_type(std::in_place_index<1>, std::in_place, other.error())) {}
 
   template <class G, std::enable_if_t<std::is_constructible_v<E, G>, int> = 0>
   constexpr explicit(!std::is_convertible_v<G, E>) expected(expected<void, G>&& other)
       : m_storage(other.has_value() ? storage_type(std::in_place_index<0>)
-                                    : storage_type(std::in_place_index<1>, std::in_place, std::move(other).error())) {}
+                                    : storage_type(std::in_place_index<1>, std::in_place,
+                                                   std::move(other).error())) {}
 
   template <class G, std::enable_if_t<std::is_constructible_v<E, const G&>, int> = 0>
   constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>& error)
@@ -437,15 +465,19 @@ class expected<void, E> {
   constexpr void operator*() const noexcept {}
 
   constexpr void value() const& {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::as_const(error()));
   }
   constexpr void value() && {
-    if (!has_value()) throw bad_expected_access<std::decay_t<E>>(std::move(error()));
+    if (!has_value())
+      throw bad_expected_access<std::decay_t<E>>(std::move(error()));
   }
 
   constexpr const E& error() const& noexcept { return std::get_if<1>(&m_storage)->error(); }
   constexpr E& error() & noexcept { return std::get_if<1>(&m_storage)->error(); }
-  constexpr const E&& error() const&& noexcept { return std::move(std::get_if<1>(&m_storage)->error()); }
+  constexpr const E&& error() const&& noexcept {
+    return std::move(std::get_if<1>(&m_storage)->error());
+  }
   constexpr E&& error() && noexcept { return std::move(std::get_if<1>(&m_storage)->error()); }
 
   template <class F>
@@ -518,7 +550,8 @@ class expected<void, E> {
 
   template <class E2>
   friend constexpr bool operator==(const expected& x, const expected<void, E2>& y) {
-    if (x.has_value() != y.has_value()) return false;
+    if (x.has_value() != y.has_value())
+      return false;
     return x.has_value() || static_cast<bool>(x.error() == y.error());
   }
 
@@ -530,13 +563,15 @@ class expected<void, E> {
  private:
   template <class Self, class F, class U = std::remove_cvref_t<std::invoke_result_t<F>>>
   static constexpr U andThenImpl(Self&& self, F&& f) {
-    if (self.has_value()) return std::invoke(std::forward<F>(f));
+    if (self.has_value())
+      return std::invoke(std::forward<F>(f));
     return U(unexpect, std::forward<Self>(self).error());
   }
 
   template <class Self, class F, class U = std::remove_cv_t<std::invoke_result_t<F>>>
   static constexpr expected<U, E> transformImpl(Self&& self, F&& f) {
-    if (!self.has_value()) return expected<U, E>(unexpect, std::forward<Self>(self).error());
+    if (!self.has_value())
+      return expected<U, E>(unexpect, std::forward<Self>(self).error());
     if constexpr (std::is_void_v<U>) {
       std::invoke(std::forward<F>(f));
       return expected<U, E>();
@@ -545,17 +580,22 @@ class expected<void, E> {
     }
   }
 
-  template <class Self, class F,
-            class G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
+  template <
+      class Self, class F,
+      class G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
   static constexpr expected<void, G> transformErrorImpl(Self&& self, F&& f) {
-    if (self.has_value()) return expected<void, G>();
-    return expected<void, G>(unexpect, std::invoke(std::forward<F>(f), std::forward<Self>(self).error()));
+    if (self.has_value())
+      return expected<void, G>();
+    return expected<void, G>(unexpect,
+                             std::invoke(std::forward<F>(f), std::forward<Self>(self).error()));
   }
 
   template <class Self, class F,
-            class V = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
+            class V = std::remove_cvref_t<
+                std::invoke_result_t<F, decltype(std::declval<Self>().error())>>>
   static constexpr V orElseImpl(Self&& self, F&& f) {
-    if (self.has_value()) return V();
+    if (self.has_value())
+      return V();
     return std::invoke(std::forward<F>(f), std::forward<Self>(self).error());
   }
 

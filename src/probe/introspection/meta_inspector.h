@@ -3,9 +3,9 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
 
-#include "core/compat_expected.h"
 #include <stdexcept>
 
 #include <QByteArray>
@@ -162,7 +162,7 @@ class QTPILOT_EXPORT MetaInspector {
   /// @param name Property name.
   /// @return QJsonValue on success, or PropertyError on failure.
   static qtPilot::expected<QJsonValue, PropertyError> getPropertyExpected(QObject* obj,
-                                                                      const QString& name);
+                                                                          const QString& name);
 
   /// @brief Set a property value (OBJ-07).
   ///
@@ -181,8 +181,9 @@ class QTPILOT_EXPORT MetaInspector {
   /// @param name Property name.
   /// @param value New value as JSON.
   /// @return void on success, or PropertyError on failure.
-  static qtPilot::expected<void, PropertyError> setPropertyExpected(QObject* obj, const QString& name,
-                                                                const QJsonValue& value);
+  static qtPilot::expected<void, PropertyError> setPropertyExpected(QObject* obj,
+                                                                    const QString& name,
+                                                                    const QJsonValue& value);
 
   /// @brief Invoke a method on an object (OBJ-09).
   ///

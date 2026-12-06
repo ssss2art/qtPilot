@@ -459,7 +459,8 @@ QList<QObject*> getTopLevelObjects() {
   // problem here of the kind QQuickWidget creates.
   if (qobject_cast<QApplication*>(app)) {
     const QWidgetList widgets = QApplication::topLevelWidgets();
-    for (QWidget* w : widgets | std::views::filter([&](QWidget* w) { return !result.contains(w); })) {
+    for (QWidget* w :
+         widgets | std::views::filter([&](QWidget* w) { return !result.contains(w); })) {
       result.append(w);
     }
   }
@@ -709,7 +710,8 @@ qtPilot::expected<QObject*, QString> findByObjectIdExpected(const QString& id, Q
 
   QStringList segments = id.split(QLatin1Char('/'), Qt::SkipEmptyParts);
   if (segments.isEmpty()) {
-    return qtPilot::unexpected(QStringLiteral("Object identifier contains only slashes: %1").arg(id));
+    return qtPilot::unexpected(
+        QStringLiteral("Object identifier contains only slashes: %1").arg(id));
   }
 
   QList<QObject*> searchRoots;

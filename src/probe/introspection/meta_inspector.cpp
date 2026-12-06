@@ -25,9 +25,10 @@ namespace {
 /// Anything else - a number, a bool, an unregistered id - is a caller mistake,
 /// and the alternative to rejecting it is handing the host application a
 /// fabricated address to dereference.
-qtPilot::expected<QObject*, MethodError> tryResolvePointerArgument(const QJsonValue& value, int typeId,
-                                                               const QString& methodName,
-                                                               int argIndex) {
+qtPilot::expected<QObject*, MethodError> tryResolvePointerArgument(const QJsonValue& value,
+                                                                   int typeId,
+                                                                   const QString& methodName,
+                                                                   int argIndex) {
   if (value.isNull() || value.isUndefined()) {
     return nullptr;
   }
@@ -300,11 +301,11 @@ QJsonArray MetaInspector::extractParameterNames(const QMetaMethod& method) {
   return names;
 }
 
-qtPilot::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(QObject* obj,
-                                                                            const QString& name) {
+qtPilot::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(
+    QObject* obj, const QString& name) {
   if (!obj) {
     return qtPilot::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
-                                         QStringLiteral("Cannot get property on null object")});
+                                             QStringLiteral("Cannot get property on null object")});
   }
 
   const QMetaObject* meta = obj->metaObject();
@@ -317,13 +318,14 @@ qtPilot::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(
       return variantToJson(value);
     }
     return qtPilot::unexpected(PropertyError{PropertyErrorKind::NotFound, name,
-                                         QStringLiteral("Property not found: %1").arg(name)});
+                                             QStringLiteral("Property not found: %1").arg(name)});
   }
 
   QMetaProperty prop = meta->property(propIndex);
   if (!prop.isReadable()) {
-    return qtPilot::unexpected(PropertyError{PropertyErrorKind::NotReadable, name,
-                                         QStringLiteral("Property not readable: %1").arg(name)});
+    return qtPilot::unexpected(
+        PropertyError{PropertyErrorKind::NotReadable, name,
+                      QStringLiteral("Property not readable: %1").arg(name)});
   }
 
   return variantToJson(prop.read(obj));
@@ -338,11 +340,11 @@ QJsonValue MetaInspector::getProperty(QObject* obj, const QString& name) {
 }
 
 qtPilot::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObject* obj,
-                                                                      const QString& name,
-                                                                      const QJsonValue& value) {
+                                                                          const QString& name,
+                                                                          const QJsonValue& value) {
   if (!obj) {
     return qtPilot::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
-                                         QStringLiteral("Cannot set property on null object")});
+                                             QStringLiteral("Cannot set property on null object")});
   }
 
   const QMetaObject* meta = obj->metaObject();
@@ -355,16 +357,17 @@ qtPilot::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObjec
     QByteArray nameBytes = name.toLatin1();
     obj->setProperty(nameBytes.constData(), var);
     if (!obj->property(nameBytes.constData()).isValid()) {
-      return qtPilot::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                           QStringLiteral("Property set failed: %1").arg(name)});
+      return qtPilot::unexpected(
+          PropertyError{PropertyErrorKind::TypeMismatch, name,
+                        QStringLiteral("Property set failed: %1").arg(name)});
     }
     return {};
   }
 
   QMetaProperty prop = meta->property(propIndex);
   if (!prop.isWritable()) {
-    return qtPilot::unexpected(PropertyError{PropertyErrorKind::ReadOnly, name,
-                                         QStringLiteral("Property is read-only: %1").arg(name)});
+    return qtPilot::unexpected(PropertyError{
+        PropertyErrorKind::ReadOnly, name, QStringLiteral("Property is read-only: %1").arg(name)});
   }
 
   // Convert JSON to appropriate type
@@ -373,13 +376,14 @@ qtPilot::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObjec
   // Attempt type conversion if needed
   if (var.userType() != prop.userType() && !qtPilot::compat::variantConvert(var, prop.userType())) {
     return qtPilot::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                         QStringLiteral("Cannot convert value to type: %1")
-                                             .arg(QString::fromLatin1(prop.typeName()))});
+                                             QStringLiteral("Cannot convert value to type: %1")
+                                                 .arg(QString::fromLatin1(prop.typeName()))});
   }
 
   if (!prop.write(obj, var)) {
-    return qtPilot::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                         QStringLiteral("Failed to write property: %1").arg(name)});
+    return qtPilot::unexpected(
+        PropertyError{PropertyErrorKind::TypeMismatch, name,
+                      QStringLiteral("Failed to write property: %1").arg(name)});
   }
 
   return {};
@@ -397,7 +401,7 @@ qtPilot::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocat
     QObject* obj, const QString& methodName, const QJsonArray& args) {
   if (!obj) {
     return qtPilot::unexpected(MethodError{MethodErrorKind::NullObject, methodName,
-                                       QStringLiteral("Cannot invoke method on null object")});
+                                           QStringLiteral("Cannot invoke method on null object")});
   }
 
   if (args.size() > 10) {

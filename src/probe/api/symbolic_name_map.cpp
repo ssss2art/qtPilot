@@ -118,7 +118,8 @@ bool SymbolicNameMap::saveToFile(const QString& filePath) const {
   return saveToFileExpected(filePath).has_value();
 }
 
-qtPilot::expected<void, QString> SymbolicNameMap::saveToFileExpected(const QString& filePath) const {
+qtPilot::expected<void, QString> SymbolicNameMap::saveToFileExpected(
+    const QString& filePath) const {
   QJsonObject obj;
   {
     QMutexLocker locker(&m_mutex);

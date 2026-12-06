@@ -18,5 +18,6 @@ struct TransportCredentials {
 #endif
   bool accepts(const QByteArray& authorization) const;
 };
-qtPilot::expected<TransportCredentials, QString> loadTransportCredentials(const NetworkPolicy& policy);
+qtPilot::expected<TransportCredentials, QString> loadTransportCredentials(
+    const NetworkPolicy& policy);
 }  // namespace qtPilot

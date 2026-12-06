@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "core/probe.h"  // For QTPILOT_EXPORT
-
 #include "core/compat_expected.h"
+#include "core/probe.h"  // For QTPILOT_EXPORT
 
 #include <QAbstractItemModel>
 #include <QJsonArray>
@@ -92,7 +91,7 @@ class QTPILOT_EXPORT ModelNavigator {
   /// @param roleName The role name to resolve (e.g., "display", "edit").
   /// @return The role ID, or error string if not found.
   static qtPilot::expected<int, QString> resolveRoleNameExpected(QAbstractItemModel* model,
-                                                             const QString& roleName);
+                                                                 const QString& roleName);
 
   /// @brief Get all role names for a model as JSON.
   ///
@@ -130,7 +129,7 @@ class QTPILOT_EXPORT ModelNavigator {
   /// Returns target QModelIndex (invalid index for empty path = root), or the
   /// 0-based index of the first failing segment on failure.
   static qtPilot::expected<QModelIndex, int> pathToIndexExpected(QAbstractItemModel* model,
-                                                             const QList<int>& path);
+                                                                 const QList<int>& path);
 
   /// @brief Walk a text path, matching each segment against cell display text.
   ///
@@ -147,9 +146,9 @@ class QTPILOT_EXPORT ModelNavigator {
   /// @brief Monadic variant of textPathToIndex returning qtPilot::expected.
   /// Returns target QModelIndex, or the 0-based index of the first failing segment on failure.
   static qtPilot::expected<QModelIndex, int> textPathToIndexExpected(QAbstractItemModel* model,
-                                                                 const QStringList& itemPath,
-                                                                 int role = Qt::DisplayRole,
-                                                                 int matchColumn = 0);
+                                                                     const QStringList& itemPath,
+                                                                     int role = Qt::DisplayRole,
+                                                                     int matchColumn = 0);
 
   /// @brief Convert a QModelIndex to a {path, cells, hasChildren} JSON row.
   ///

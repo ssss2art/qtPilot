@@ -45,7 +45,8 @@ bool TransportCredentials::accepts(const QByteArray& authorization) const {
   return difference == 0;
 }
 
-qtPilot::expected<TransportCredentials, QString> loadTransportCredentials(const NetworkPolicy& policy) {
+qtPilot::expected<TransportCredentials, QString> loadTransportCredentials(
+    const NetworkPolicy& policy) {
   TransportCredentials credentials;
   if (policy.authenticationRequired()) {
     auto token = readCredential(policy.tokenFile, 258);

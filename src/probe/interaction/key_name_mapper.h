@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include "core/probe.h"  // For QTPILOT_EXPORT
-
 #include "core/compat_expected.h"
+#include "core/probe.h"  // For QTPILOT_EXPORT
 
 #include <QHash>
 #include <QString>

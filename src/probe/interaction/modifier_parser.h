@@ -3,10 +3,9 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
 #include "transport/jsonrpc_handler.h"
-
-#include "core/compat_expected.h"
 
 #include <QJsonValue>
 #include <QString>
