@@ -1595,11 +1595,11 @@ void TestNativeModeApi::testResolveExpectedMonadic() {
 
   // 2. Monadic chaining via .and_then()
   auto widgetRes =
-      res.and_then([](QObject* obj) -> std::expected<QWidget*, ObjectResolver::ResolveError> {
+      res.and_then([](QObject* obj) -> qtPilot::expected<QWidget*, ObjectResolver::ResolveError> {
         if (auto* w = qobject_cast<QWidget*>(obj)) {
           return w;
         }
-        return std::unexpected(ObjectResolver::ResolveError{
+        return qtPilot::unexpected(ObjectResolver::ResolveError{
             ObjectResolver::ResolveErrorKind::NotFound, QString(), "Not a widget"});
       });
   QVERIFY(widgetRes.has_value());

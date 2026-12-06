@@ -4,7 +4,7 @@
 
 namespace qtPilot {
 namespace {
-std::expected<OperatingProfile, QString> parseProfile(const QProcessEnvironment& environment) {
+qtPilot::expected<OperatingProfile, QString> parseProfile(const QProcessEnvironment& environment) {
   if (!environment.contains(QStringLiteral("QTPILOT_PROFILE"))) {
     return OperatingProfile::Legacy;
   }
@@ -18,13 +18,13 @@ std::expected<OperatingProfile, QString> parseProfile(const QProcessEnvironment&
   if (value == QStringLiteral("remote")) {
     return OperatingProfile::Remote;
   }
-  return std::unexpected(QStringLiteral("Invalid QTPILOT_PROFILE"));
+  return qtPilot::unexpected(QStringLiteral("Invalid QTPILOT_PROFILE"));
 }
 }  // namespace
 
-std::expected<NetworkPolicy, QString> resolveNetworkPolicy(const QProcessEnvironment& environment) {
+qtPilot::expected<NetworkPolicy, QString> resolveNetworkPolicy(const QProcessEnvironment& environment) {
   return parseProfile(environment)
-      .and_then([&](OperatingProfile profile) -> std::expected<NetworkPolicy, QString> {
+      .and_then([&](OperatingProfile profile) -> qtPilot::expected<NetworkPolicy, QString> {
         NetworkPolicy policy;
         policy.profile = profile;
         policy.discoveryEnabled =
@@ -36,37 +36,37 @@ std::expected<NetworkPolicy, QString> resolveNetworkPolicy(const QProcessEnviron
         if (!bind.isEmpty()) {
           const auto exposure = parseExposure(bind);
           if (!exposure && profile != OperatingProfile::Legacy) {
-            return std::unexpected(QStringLiteral("Invalid bind setting for operating profile"));
+            return qtPilot::unexpected(QStringLiteral("Invalid bind setting for operating profile"));
           }
           policy.exposure = exposure.value_or(NetworkExposure::Loopback);
         }
         if ((profile == OperatingProfile::Local && policy.exposure != NetworkExposure::Loopback) ||
             (profile == OperatingProfile::TrustedNetwork &&
              policy.exposure != NetworkExposure::Lan)) {
-          return std::unexpected(QStringLiteral("Explicit bind conflicts with operating profile"));
+          return qtPilot::unexpected(QStringLiteral("Explicit bind conflicts with operating profile"));
         }
         for (const auto* name :
              {"QTPILOT_AUTH_TOKEN_FILE", "QTPILOT_TLS_CERT_FILE", "QTPILOT_TLS_KEY_FILE"}) {
           const QString key = QString::fromLatin1(name);
           if (environment.contains(key) && environment.value(key).isEmpty()) {
-            return std::unexpected(QStringLiteral("Configured credential file path is empty"));
+            return qtPilot::unexpected(QStringLiteral("Configured credential file path is empty"));
           }
         }
         policy.tokenFile = environment.value(QStringLiteral("QTPILOT_AUTH_TOKEN_FILE"));
         policy.certificateFile = environment.value(QStringLiteral("QTPILOT_TLS_CERT_FILE"));
         policy.privateKeyFile = environment.value(QStringLiteral("QTPILOT_TLS_KEY_FILE"));
         if (policy.certificateFile.isEmpty() != policy.privateKeyFile.isEmpty()) {
-          return std::unexpected(
+          return qtPilot::unexpected(
               QStringLiteral("TLS requires both certificate and private key files"));
         }
         if ((profile == OperatingProfile::TrustedNetwork || profile == OperatingProfile::Remote) &&
             (!policy.authenticationRequired() || !policy.tlsEnabled())) {
-          return std::unexpected(
+          return qtPilot::unexpected(
               QStringLiteral("Operating profile requires authentication and TLS"));
         }
         if (policy.authenticationRequired() && policy.exposure == NetworkExposure::Lan &&
             !policy.tlsEnabled()) {
-          return std::unexpected(QStringLiteral("Authenticated LAN access requires TLS"));
+          return qtPilot::unexpected(QStringLiteral("Authenticated LAN access requires TLS"));
         }
         return policy;
       });

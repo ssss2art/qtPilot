@@ -434,7 +434,10 @@ QList<QObject*> getTopLevelObjects() {
   // additional roots so qt.objects.tree surfaces QML scenes, and so
   // findByObjectId can resolve window-rooted IDs.
   if (auto* guiApp = qobject_cast<QGuiApplication*>(app)) {
-    for (QWindow* w : guiApp->topLevelWindows() | std::views::filter([](QWindow* w) {
+    // Bound to a local: piping a temporary container needs C++23 owning_view,
+    // which GCC 10's ranges library does not have.
+    const QWindowList windows = guiApp->topLevelWindows();
+    for (QWindow* w : windows | std::views::filter([](QWindow* w) {
                         // Skip hidden/offscreen windows and internal backing windows
                         return w && w->isVisible() && !w->inherits("QWidgetWindow");
                       })) {
@@ -455,8 +458,8 @@ QList<QObject*> getTopLevelObjects() {
   // is still a legitimate search target, and there is no offscreen-duplicate
   // problem here of the kind QQuickWidget creates.
   if (qobject_cast<QApplication*>(app)) {
-    for (QWidget* w : QApplication::topLevelWidgets() |
-                          std::views::filter([&](QWidget* w) { return !result.contains(w); })) {
+    const QWidgetList widgets = QApplication::topLevelWidgets();
+    for (QWidget* w : widgets | std::views::filter([&](QWidget* w) { return !result.contains(w); })) {
       result.append(w);
     }
   }
@@ -694,9 +697,9 @@ QString generateObjectId(QObject* obj) {
   return segments.join(QLatin1Char('/'));
 }
 
-std::expected<QObject*, QString> findByObjectIdExpected(const QString& id, QObject* root) {
+qtPilot::expected<QObject*, QString> findByObjectIdExpected(const QString& id, QObject* root) {
   if (id.isEmpty()) {
-    return std::unexpected(QStringLiteral("Object identifier is empty"));
+    return qtPilot::unexpected(QStringLiteral("Object identifier is empty"));
   }
 
   // Resolution regenerates a segment for every candidate at every level, so it pays
@@ -706,7 +709,7 @@ std::expected<QObject*, QString> findByObjectIdExpected(const QString& id, QObje
 
   QStringList segments = id.split(QLatin1Char('/'), Qt::SkipEmptyParts);
   if (segments.isEmpty()) {
-    return std::unexpected(QStringLiteral("Object identifier contains only slashes: %1").arg(id));
+    return qtPilot::unexpected(QStringLiteral("Object identifier contains only slashes: %1").arg(id));
   }
 
   QList<QObject*> searchRoots;
@@ -719,11 +722,11 @@ std::expected<QObject*, QString> findByObjectIdExpected(const QString& id, QObje
   GenerationWatch watch;
   QObject* found = findBySegments(segments, 0, searchRoots);
   if (objectsDied()) {
-    return std::unexpected(
+    return qtPilot::unexpected(
         QStringLiteral("Objects were destroyed while resolving %1; try again").arg(id));
   }
   if (!found) {
-    return std::unexpected(QStringLiteral("Object not found by hierarchical path: %1").arg(id));
+    return qtPilot::unexpected(QStringLiteral("Object not found by hierarchical path: %1").arg(id));
   }
   return found;
 }

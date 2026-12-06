@@ -5,7 +5,7 @@
 
 #include "core/probe.h"  // For QTPILOT_EXPORT
 
-#include <expected>
+#include "core/compat_expected.h"
 
 #include <QJsonObject>
 #include <QPoint>
@@ -59,7 +59,7 @@ class QTPILOT_EXPORT HitTest {
   /// @brief Monadically get widget geometry in local and global coordinates.
   /// @param widget Widget to query
   /// @return JSON with local and global geometry, or error message on failure
-  static std::expected<QJsonObject, QString> widgetGeometryExpected(QWidget* widget);
+  static qtPilot::expected<QJsonObject, QString> widgetGeometryExpected(QWidget* widget);
 
   /// @brief Find widget at global screen coordinates.
   /// @param globalPos Screen coordinates

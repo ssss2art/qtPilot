@@ -150,14 +150,14 @@ SignalMonitor::~SignalMonitor() {
   qDebug() << "[qtPilot] SignalMonitor destroyed";
 }
 
-std::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QString& requestedId,
+qtPilot::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QString& requestedId,
                                                                      const QString& signalName,
                                                                      bool exclusive) {
   // Resolve the way every other object parameter does, so a symbolic name or numeric id works
   // here too; replay checkpoints subscribe with the same id their contract's properties use.
   auto objRes = ObjectResolver::resolveExpected(requestedId);
   if (!objRes) {
-    return std::unexpected(SignalError{
+    return qtPilot::unexpected(SignalError{
         SignalErrorKind::ObjectNotFound,
         QStringLiteral("Object not found: %1").arg(requestedId),
     });
@@ -176,7 +176,7 @@ std::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QStri
   });
 
   if (it == indices.end()) {
-    return std::unexpected(SignalError{
+    return qtPilot::unexpected(SignalError{
         SignalErrorKind::SignalNotFound,
         QStringLiteral("Signal not found: %1").arg(signalName),
     });
@@ -185,7 +185,7 @@ std::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QStri
   int signalIndex = *it;
 
   if (exclusive && !m_exclusiveSlots.tryAcquire()) {
-    return std::unexpected(
+    return qtPilot::unexpected(
         SignalError{SignalErrorKind::CapacityExceeded,
                     QStringLiteral("Exclusive subscription capacity reached (64)")});
   }
@@ -235,7 +235,7 @@ std::expected<QString, SignalError> SignalMonitor::subscribeExpected(const QStri
                                    QObject::staticMetaObject.methodCount());
   if (!conn) {
     delete relay;
-    return std::unexpected(SignalError{
+    return qtPilot::unexpected(SignalError{
         SignalErrorKind::ConnectionFailed,
         QStringLiteral("Failed to connect to signal: %1").arg(signalName),
     });

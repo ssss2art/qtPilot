@@ -24,7 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <expected>
+#include "core/compat_expected.h"
 #include <functional>
 #include <iterator>
 
@@ -82,12 +82,12 @@ QString envelopeToString(const QJsonObject& envelope) {
   return QString::fromUtf8(QJsonDocument(envelope).toJson(QJsonDocument::Compact));
 }
 
-/// @brief Monadic resolution of objectId parameter to QObject* using std::expected.
-std::expected<QObject*, JsonRpcException> tryResolveObjectParam(const QJsonObject& params,
+/// @brief Monadic resolution of objectId parameter to QObject* using qtPilot::expected.
+qtPilot::expected<QObject*, JsonRpcException> tryResolveObjectParam(const QJsonObject& params,
                                                                 const QString& methodName) {
   QString objectId = params[QStringLiteral("objectId")].toString();
   if (objectId.isEmpty()) {
-    return std::unexpected(JsonRpcException(JsonRpcError::kInvalidParams,
+    return qtPilot::unexpected(JsonRpcException(JsonRpcError::kInvalidParams,
                                             QStringLiteral("Missing required parameter: objectId"),
                                             QJsonObject{{QStringLiteral("method"), methodName}}));
   }
@@ -104,10 +104,10 @@ std::expected<QObject*, JsonRpcException> tryResolveObjectParam(const QJsonObjec
 }
 
 /// @brief Monadic resolution of objectId parameter to QAbstractItemModel* via .and_then().
-std::expected<QAbstractItemModel*, JsonRpcException> tryResolveModelParam(
+qtPilot::expected<QAbstractItemModel*, JsonRpcException> tryResolveModelParam(
     const QJsonObject& params, const QString& methodName) {
   return tryResolveObjectParam(params, methodName)
-      .and_then([&](QObject* obj) -> std::expected<QAbstractItemModel*, JsonRpcException> {
+      .and_then([&](QObject* obj) -> qtPilot::expected<QAbstractItemModel*, JsonRpcException> {
         return ModelNavigator::resolveModelExpected(obj).transform_error([&](const QString&) {
           QString objectId = params[QStringLiteral("objectId")].toString();
           return JsonRpcException(
@@ -121,12 +121,12 @@ std::expected<QAbstractItemModel*, JsonRpcException> tryResolveModelParam(
 }
 
 /// @brief Monadic extraction of a required string parameter.
-std::expected<QString, JsonRpcException> requireStringParam(const QJsonObject& params,
+qtPilot::expected<QString, JsonRpcException> requireStringParam(const QJsonObject& params,
                                                             const QString& key,
                                                             const QString& methodName) {
   const QJsonValue val = params.value(key);
   if (!val.isString() || val.toString().isEmpty()) {
-    return std::unexpected(JsonRpcException(
+    return qtPilot::unexpected(JsonRpcException(
         JsonRpcError::kInvalidParams, QStringLiteral("Missing required parameter: %1").arg(key),
         QJsonObject{{QStringLiteral("method"), methodName}}));
   }
@@ -134,11 +134,11 @@ std::expected<QString, JsonRpcException> requireStringParam(const QJsonObject& p
 }
 
 /// @brief Monadic extraction of a required JSON value parameter.
-std::expected<QJsonValue, JsonRpcException> requireValueParam(const QJsonObject& params,
+qtPilot::expected<QJsonValue, JsonRpcException> requireValueParam(const QJsonObject& params,
                                                               const QString& key,
                                                               const QString& methodName) {
   if (!params.contains(key)) {
-    return std::unexpected(JsonRpcException(
+    return qtPilot::unexpected(JsonRpcException(
         JsonRpcError::kInvalidParams, QStringLiteral("Missing required parameter: %1").arg(key),
         QJsonObject{{QStringLiteral("method"), methodName}}));
   }
@@ -169,10 +169,10 @@ struct ScreenshotTarget {
 /// Checked here rather than left to the capture: a hidden or empty item still
 /// crops to *something* -- the background where it would be, or a zero-pixel
 /// image -- which reads as a successful screenshot of the wrong thing.
-std::expected<QQuickItem*, JsonRpcException> requireCapturableItem(QQuickItem* item,
+qtPilot::expected<QQuickItem*, JsonRpcException> requireCapturableItem(QQuickItem* item,
                                                                    const QString& objectId) {
   auto notCapturable = [&](const QString& why) {
-    return std::unexpected(JsonRpcException(
+    return qtPilot::unexpected(JsonRpcException(
         ErrorCode::kWidgetNotVisible, QStringLiteral("Qt Quick item %1: %2").arg(why, objectId),
         QJsonObject{{QStringLiteral("objectId"), objectId},
                     {QStringLiteral("width"), item->width()},
@@ -192,11 +192,11 @@ std::expected<QQuickItem*, JsonRpcException> requireCapturableItem(QQuickItem* i
 #endif
 
 /// @brief Monadic resolution of objectId to something qt.ui.screenshot can capture.
-std::expected<ScreenshotTarget, JsonRpcException> tryResolveScreenshotTarget(
+qtPilot::expected<ScreenshotTarget, JsonRpcException> tryResolveScreenshotTarget(
     const QJsonObject& params, const QString& methodName) {
   const QString objectId = params[QStringLiteral("objectId")].toString();
   return tryResolveObjectParam(params, methodName)
-      .and_then([&](QObject* obj) -> std::expected<ScreenshotTarget, JsonRpcException> {
+      .and_then([&](QObject* obj) -> qtPilot::expected<ScreenshotTarget, JsonRpcException> {
         if (auto* widget = qobject_cast<QWidget*>(obj)) {
           return ScreenshotTarget{.widget = widget};
         }
@@ -211,7 +211,7 @@ std::expected<ScreenshotTarget, JsonRpcException> tryResolveScreenshotTarget(
         }
 #elif defined(QTPILOT_HAS_QML)
         if (qobject_cast<QQuickWindow*>(obj) || qobject_cast<QQuickItem*>(obj)) {
-          return std::unexpected(JsonRpcException(
+          return qtPilot::unexpected(JsonRpcException(
               ErrorCode::kObjectNotWidget,
               QStringLiteral("Qt Quick screenshots need Qt 6; this probe is built with Qt %1: %2")
                   .arg(QString::fromLatin1(qVersion()), objectId),
@@ -220,7 +220,7 @@ std::expected<ScreenshotTarget, JsonRpcException> tryResolveScreenshotTarget(
                            QString::fromUtf8(obj->metaObject()->className())}}));
         }
 #endif
-        return std::unexpected(JsonRpcException(
+        return qtPilot::unexpected(JsonRpcException(
             ErrorCode::kObjectNotWidget,
             QStringLiteral("Object is not a widget, Qt Quick window, or Qt Quick item: %1")
                 .arg(objectId),
@@ -713,7 +713,7 @@ bool labelAnswersTo(const QString& label, const QString& typed) {
 }
 
 /// @brief The one enabled, visible entry of @p menu that answers to @p typed.
-std::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString& typed) {
+qtPilot::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString& typed) {
   QJsonArray offered;
   QList<QAction*> matches;
   const QList<QAction*> actions = menu->actions();
@@ -728,7 +728,7 @@ std::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString
     }
   }
   if (matches.isEmpty()) {
-    return std::unexpected(MenuEntryError{
+    return qtPilot::unexpected(MenuEntryError{
         ErrorCode::kMenuItemNotFound, QStringLiteral("No menu item labelled '%1'").arg(typed),
         QJsonObject{{QStringLiteral("text"), typed}, {QStringLiteral("offered"), offered}}});
   }
@@ -737,7 +737,7 @@ std::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString
   std::copy_if(matches.cbegin(), matches.cend(), std::back_inserter(enabled),
                [](QAction* action) { return action->isEnabled(); });
   if (enabled.isEmpty()) {
-    return std::unexpected(MenuEntryError{ErrorCode::kMenuItemNotFound,
+    return qtPilot::unexpected(MenuEntryError{ErrorCode::kMenuItemNotFound,
                                           QStringLiteral("Menu item '%1' is disabled").arg(typed),
                                           QJsonObject{{QStringLiteral("text"), typed}}});
   }
@@ -746,7 +746,7 @@ std::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString
     for (QAction* action : std::as_const(enabled)) {
       candidates.append(action->text());
     }
-    return std::unexpected(MenuEntryError{
+    return qtPilot::unexpected(MenuEntryError{
         JsonRpcError::kInvalidParams,
         QStringLiteral("%1 enabled menu items read '%2'").arg(enabled.size()).arg(typed),
         QJsonObject{{QStringLiteral("text"), typed}, {QStringLiteral("candidates"), candidates}}});
@@ -756,22 +756,22 @@ std::expected<QAction*, MenuEntryError> findMenuEntry(QMenu* menu, const QString
 
 /// @brief Find the entry for one step of a label path, and check its shape: every
 /// step but the last must open a submenu, and the last must not.
-std::expected<QAction*, MenuEntryError> findPathStep(QMenu* menu, const QStringList& path,
+qtPilot::expected<QAction*, MenuEntryError> findPathStep(QMenu* menu, const QStringList& path,
                                                      int depth) {
   const QString& label = path.at(depth);
   const bool last = depth + 1 == path.size();
   return findMenuEntry(menu, label)
-      .and_then([&](QAction* action) -> std::expected<QAction*, MenuEntryError> {
+      .and_then([&](QAction* action) -> qtPilot::expected<QAction*, MenuEntryError> {
         if (last && action->menu()) {
           // Choosing it would only open the submenu.
-          return std::unexpected(MenuEntryError{
+          return qtPilot::unexpected(MenuEntryError{
               JsonRpcError::kInvalidParams,
               QStringLiteral("Menu item '%1' opens a submenu; a path must end on an entry")
                   .arg(label),
               QJsonObject{{QStringLiteral("text"), label}}});
         }
         if (!last && !action->menu()) {
-          return std::unexpected(
+          return qtPilot::unexpected(
               MenuEntryError{ErrorCode::kMenuItemNotFound,
                              QStringLiteral("Menu item '%1' does not open a submenu").arg(label),
                              QJsonObject{{QStringLiteral("text"), label}}});
@@ -798,7 +798,7 @@ struct ChosenEntry {
 /// "Open with") and may rebuild them each time. Menu animation is off for the
 /// walk: an animated submenu is only marked visible until the animation ends,
 /// so choosing in it would leave the root menu open.
-std::expected<ChosenEntry, MenuEntryError> walkMenuPath(QMenu* root, const QStringList& path) {
+qtPilot::expected<ChosenEntry, MenuEntryError> walkMenuPath(QMenu* root, const QStringList& path) {
   const bool animated = QApplication::isEffectEnabled(Qt::UI_AnimateMenu);
   QApplication::setEffectEnabled(Qt::UI_AnimateMenu, false);
   const auto restoreAnimation =
@@ -808,7 +808,7 @@ std::expected<ChosenEntry, MenuEntryError> walkMenuPath(QMenu* root, const QStri
   for (int depth = 0; depth < path.size(); ++depth) {
     const auto step = findPathStep(menu, path, depth);
     if (!step) {
-      return std::unexpected(step.error());
+      return qtPilot::unexpected(step.error());
     }
     QAction* action = *step;
     if (depth + 1 == path.size()) {
@@ -821,7 +821,7 @@ std::expected<ChosenEntry, MenuEntryError> walkMenuPath(QMenu* root, const QStri
     QMenu* submenu = action->menu();
     menu->setActiveAction(action);  // opens it, as hovering does
     if (!submenu->isVisible()) {
-      return std::unexpected(
+      return qtPilot::unexpected(
           MenuEntryError{ErrorCode::kMenuItemNotFound,
                          QStringLiteral("Submenu '%1' did not open").arg(path.at(depth)),
                          QJsonObject{{QStringLiteral("depth"), depth},
@@ -829,7 +829,7 @@ std::expected<ChosenEntry, MenuEntryError> walkMenuPath(QMenu* root, const QStri
     }
     menu = submenu;
   }
-  return std::unexpected(MenuEntryError{JsonRpcError::kInvalidParams,
+  return qtPilot::unexpected(MenuEntryError{JsonRpcError::kInvalidParams,
                                         QStringLiteral("A menu path needs at least one label"),
                                         QJsonObject()});
 }
@@ -919,8 +919,8 @@ QJsonObject handleUiActivateMenuItem(const QJsonObject& params) {
         const auto outcome =
             safeRoot && safeRoot->isVisible()
                 ? walkMenuPath(safeRoot, path)
-                : std::expected<ChosenEntry, MenuEntryError>(
-                      std::unexpect,
+                : qtPilot::expected<ChosenEntry, MenuEntryError>(
+                      qtPilot::unexpect,
                       MenuEntryError{
                           ErrorCode::kMenuItemNotFound,
                           QStringLiteral("the menu for '%1' is no longer open").arg(label),
@@ -2096,27 +2096,27 @@ void NativeModeApi::registerObjectMethods() {
         enum class Skip { Destroyed, Mismatch };
         using Candidate = QPointer<QObject>;
 
-        auto alive = [](const Candidate& weak) -> std::expected<QObject*, Skip> {
+        auto alive = [](const Candidate& weak) -> qtPilot::expected<QObject*, Skip> {
           if (weak.isNull()) {
-            return std::unexpected(Skip::Destroyed);
+            return qtPilot::unexpected(Skip::Destroyed);
           }
           return weak.data();
         };
 
-        auto matchProperties = [&](const Candidate& weak) -> std::expected<QObject*, Skip> {
+        auto matchProperties = [&](const Candidate& weak) -> qtPilot::expected<QObject*, Skip> {
           for (auto it = propFilters.constBegin(); it != propFilters.constEnd(); ++it) {
             auto propRes = MetaInspector::getPropertyExpected(weak.data(), it.key());
             if (weak.isNull()) {
-              return std::unexpected(Skip::Destroyed);
+              return qtPilot::unexpected(Skip::Destroyed);
             }
             if (!propRes.has_value() || *propRes != it.value()) {
-              return std::unexpected(Skip::Mismatch);
+              return qtPilot::unexpected(Skip::Mismatch);
             }
           }
           return weak.data();
         };
 
-        auto describeMatch = [&](const Candidate& weak) -> std::expected<QJsonObject, Skip> {
+        auto describeMatch = [&](const Candidate& weak) -> qtPilot::expected<QJsonObject, Skip> {
           // objectId() reads the `text` property of unnamed objects -- this one and
           // its siblings -- and comes back empty if a getter destroyed anything.
           // Once whatever died is gone, a second attempt usually succeeds.
@@ -2125,7 +2125,7 @@ void NativeModeApi::registerObjectMethods() {
             objId = registry->objectId(weak.data());
           }
           if (objId.isEmpty()) {
-            return std::unexpected(Skip::Destroyed);
+            return qtPilot::unexpected(Skip::Destroyed);
           }
           return alive(weak).transform([&](QObject* obj) {
             QJsonObject entry;
@@ -2275,12 +2275,12 @@ void NativeModeApi::registerMethodMethods() {
         // reported to this caller. Only the call itself is deferred.
         auto run =
             [&](QObject* obj, const QString& method,
-                PreparedInvocation prepared) -> std::expected<QJsonObject, JsonRpcException> {
+                PreparedInvocation prepared) -> qtPilot::expected<QJsonObject, JsonRpcException> {
           if (deferred) {
             // Queued to the target's thread: for another thread's object, one whose
             // event loop may never run it, after the caller was told it was queued.
             if (obj->thread() != QThread::currentThread()) {
-              return std::unexpected(JsonRpcException(
+              return qtPilot::unexpected(JsonRpcException(
                   JsonRpcError::kInvalidParams,
                   QStringLiteral("Cannot defer a call on an object another thread owns: %1")
                       .arg(objectId),

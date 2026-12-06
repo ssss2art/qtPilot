@@ -399,7 +399,7 @@ int main(int argc, char* argv[]) {
   }
 
   // Launch with probe injection
-  const std::expected<qtPilot::LaunchResult, QString> launchResult =
+  const qtPilot::expected<qtPilot::LaunchResult, QString> launchResult =
       qtPilot::launchWithProbe(options);
   if (!launchResult) {
     fprintf(stderr, "Error: %s\n", qPrintable(launchResult.error()));

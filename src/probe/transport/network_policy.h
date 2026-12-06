@@ -4,7 +4,7 @@
 
 #include "transport/bind_policy.h"
 
-#include <expected>
+#include "core/compat_expected.h"
 
 #include <QProcessEnvironment>
 #include <QString>
@@ -25,7 +25,7 @@ struct QTPILOT_EXPORT NetworkPolicy {
   bool tlsEnabled() const { return !certificateFile.isEmpty(); }
 };
 
-QTPILOT_EXPORT std::expected<NetworkPolicy, QString> resolveNetworkPolicy(
+QTPILOT_EXPORT qtPilot::expected<NetworkPolicy, QString> resolveNetworkPolicy(
     const QProcessEnvironment& environment);
 
 }  // namespace qtPilot
