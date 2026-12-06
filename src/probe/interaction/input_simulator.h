@@ -193,6 +193,23 @@ class QTPILOT_EXPORT InputSimulator {
   /// @param sequence Key sequence string in QKeySequence::PortableText format
   static void sendKeySequence(QWindow* window, const QString& sequence);
 
+  /// @brief Press and release @p key as the platform plugin delivers a keystroke.
+  ///
+  /// Goes through QtGui's window-system entry (qt_handleKeyEvent, as QTest's key presses on a
+  /// QWindow do): the ShortcutOverride round, the shortcut map, then the window's focus object.
+  /// The sendKey overloads skip the first two. Only the operating system's own translation of a
+  /// physical key is left out, so no OS permission is needed (macOS asks for Accessibility to post
+  /// key events from another process).
+  static void sendKeyThroughWindowSystem(QWindow* window, Qt::Key key,
+                                         Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+
+  /// @brief sendKeyThroughWindowSystem for the first combination of @p sequence ("Ctrl+S").
+  static void sendKeySequenceThroughWindowSystem(QWindow* window, const QString& sequence);
+
+  /// @brief Type @p text through the window system, one key per character.
+  static void sendTextThroughWindowSystem(QWindow* window, const QString& text,
+                                          Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+
   /// Convert MouseButton enum to Qt::MouseButton
   static Qt::MouseButton toQtButton(MouseButton button);
 };

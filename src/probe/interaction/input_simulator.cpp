@@ -17,6 +17,16 @@
 #include <QWheelEvent>
 #include <QWindow>
 
+QT_BEGIN_NAMESPACE
+// QtGui's window-system key entry, exported for QTest, which declares it the same way
+// (qtestkeyboard.h). A key press goes through the ShortcutOverride round and the shortcut map
+// before reaching the window's focus object, as one from the platform plugin does. No default
+// arguments here: QTest's declaration has them, and a second set in one translation unit is an
+// error.
+Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* w, QEvent::Type t, int k, Qt::KeyboardModifiers mods,
+                                    const QString& text, bool autorep, ushort count);
+QT_END_NAMESPACE
+
 namespace qtPilot {
 
 void InputSimulator::mouseClick(QWidget* widget, MouseButton button, const QPoint& pos,
@@ -569,6 +579,102 @@ void InputSimulator::sendKeySequence(QWindow* window, const QString& sequence) {
   // No setFocus() equivalent here -- a QWindow delivers to whatever item
   // currently holds focus, which is what the caller wants for a shortcut.
   sendKey(window, extractedKey, mods);
+}
+
+namespace {
+
+/// One key event into @p window, as the platform plugin delivers one: not a repeat, counted once.
+void deliverKey(QWindow* window, QEvent::Type type, Qt::Key key, Qt::KeyboardModifiers modifiers,
+                const QString& text) {
+  qt_handleKeyEvent(window, type, key, modifiers, text, false, 1);
+}
+
+/// The text a keyboard sends with @p key, as QTest::keyToAscii gives it: what a text field
+/// would insert. Keys that insert nothing, and chords with Ctrl or Meta, send none.
+QString keyText(Qt::Key key, Qt::KeyboardModifiers modifiers) {
+  if (modifiers & (Qt::ControlModifier | Qt::MetaModifier)) {
+    return {};
+  }
+  switch (key) {
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+      return QStringLiteral("\r");
+    case Qt::Key_Tab:
+      return QStringLiteral("\t");
+    case Qt::Key_Backspace:
+      return QStringLiteral("\b");
+    case Qt::Key_Escape:
+      return QStringLiteral("\x1b");
+    case Qt::Key_Delete:
+      return QStringLiteral("\x7f");
+    case Qt::Key_Space:
+      return QStringLiteral(" ");
+    default:
+      break;
+  }
+  if (key >= Qt::Key_A && key <= Qt::Key_Z) {
+    const QChar letter(static_cast<char16_t>(key));
+    return (modifiers & Qt::ShiftModifier) ? QString(letter) : QString(letter.toLower());
+  }
+  if (key >= Qt::Key_Space && key <= Qt::Key_AsciiTilde) {
+    return QString(QChar(static_cast<char16_t>(key)));
+  }
+  return {};
+}
+
+}  // namespace
+
+void InputSimulator::sendKeyThroughWindowSystem(QWindow* window, Qt::Key key,
+                                                Qt::KeyboardModifiers modifiers) {
+  if (!window) {
+    throw std::invalid_argument("sendKeyThroughWindowSystem: window cannot be null");
+  }
+  const QString text = keyText(key, modifiers);
+  QPointer<QWindow> guard(window);
+  deliverKey(window, QEvent::KeyPress, key, modifiers, text);
+  QCoreApplication::processEvents();
+  if (!guard) {
+    return;  // the key closed its window, as Escape on a dialog does
+  }
+  deliverKey(window, QEvent::KeyRelease, key, modifiers, text);
+  QCoreApplication::processEvents();
+}
+
+void InputSimulator::sendKeySequenceThroughWindowSystem(QWindow* window, const QString& sequence) {
+  if (!window) {
+    throw std::invalid_argument("sendKeySequenceThroughWindowSystem: window cannot be null");
+  }
+  QKeySequence keySeq(sequence, QKeySequence::PortableText);
+  if (keySeq.isEmpty()) {
+    throw std::invalid_argument("sendKeySequenceThroughWindowSystem: invalid key sequence '" +
+                                sequence.toStdString() + "'");
+  }
+  Qt::Key key;
+  Qt::KeyboardModifiers modifiers;
+  qtPilot::compat::extractKeyCombination(keySeq, 0, key, modifiers);
+  sendKeyThroughWindowSystem(window, key, modifiers);
+}
+
+void InputSimulator::sendTextThroughWindowSystem(QWindow* window, const QString& text,
+                                                 Qt::KeyboardModifiers modifiers) {
+  if (!window) {
+    throw std::invalid_argument("sendTextThroughWindowSystem: window cannot be null");
+  }
+  QPointer<QWindow> guard(window);
+  for (const QChar ch : text) {
+    if (!guard) {
+      return;
+    }
+    const QString one(ch);
+    const auto key = static_cast<Qt::Key>(ch.isLetter() ? ch.toUpper().unicode() : ch.unicode());
+    deliverKey(window, QEvent::KeyPress, key, modifiers, one);
+    if (guard) {
+      deliverKey(window, QEvent::KeyRelease, key, modifiers, one);
+    }
+  }
+  if (guard) {
+    QCoreApplication::processEvents();
+  }
 }
 
 }  // namespace qtPilot
