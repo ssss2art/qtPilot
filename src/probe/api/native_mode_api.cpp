@@ -941,19 +941,19 @@ QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
                                         const QJsonObject& params, const QString& text,
                                         const QString& sequence, Qt::KeyboardModifiers modifiers) {
   QWindow* window = nullptr;
-  if (auto* item = qobject_cast<QGraphicsObject*>(obj)) {
+  if (auto* graphicsItem = qobject_cast<QGraphicsObject*>(obj)) {
     QGraphicsView* requestedView =
         resolveViewParam(params, QStringLiteral("viewObjectId"), QStringLiteral("qt.ui.sendKeys"));
     QGraphicsView* view =
-        resolveGraphicsItemView(item, requestedView, QStringLiteral("qt.ui.sendKeys"));
-    item->setFocus(Qt::OtherFocusReason);
+        resolveGraphicsItemView(graphicsItem, requestedView, QStringLiteral("qt.ui.sendKeys"));
+    graphicsItem->setFocus(Qt::OtherFocusReason);
     view->viewport()->setFocus(Qt::OtherFocusReason);
     window = view->window()->windowHandle();
   }
 #ifdef QTPILOT_HAS_QML
-  else if (auto* item = qobject_cast<QQuickItem*>(obj)) {
-    item->forceActiveFocus();
-    window = item->window();
+  else if (auto* quickItem = qobject_cast<QQuickItem*>(obj)) {
+    quickItem->forceActiveFocus();
+    window = quickItem->window();
   }
 #endif
   else if (auto* widget = qobject_cast<QWidget*>(obj)) {
@@ -962,8 +962,8 @@ QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
       widget->setFocus(Qt::OtherFocusReason);
     }
     window = widget->window()->windowHandle();
-  } else if (auto* w = qobject_cast<QWindow*>(obj)) {
-    window = w;
+  } else if (auto* targetWindow = qobject_cast<QWindow*>(obj)) {
+    window = targetWindow;
   } else if (obj) {
     throw JsonRpcException(
         ErrorCode::kObjectNotWidget,
