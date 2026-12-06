@@ -934,8 +934,76 @@ QJsonObject handleUiActivateMenuItem(const QJsonObject& params) {
   return reply;
 }
 
+/// qt.ui.sendKeys with route "windowSystem": focus @p obj, then deliver to its window as the
+/// platform plugin does (InputSimulator::sendKeyThroughWindowSystem). A window (a QWindow, a
+/// QQuickWindow, a top-level widget) is not refocused: the key goes to what has focus there.
+QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
+                                        const QJsonObject& params, const QString& text,
+                                        const QString& sequence, Qt::KeyboardModifiers modifiers) {
+  QWindow* window = nullptr;
+  if (auto* item = qobject_cast<QGraphicsObject*>(obj)) {
+    QGraphicsView* requestedView =
+        resolveViewParam(params, QStringLiteral("viewObjectId"), QStringLiteral("qt.ui.sendKeys"));
+    QGraphicsView* view =
+        resolveGraphicsItemView(item, requestedView, QStringLiteral("qt.ui.sendKeys"));
+    item->setFocus(Qt::OtherFocusReason);
+    view->viewport()->setFocus(Qt::OtherFocusReason);
+    window = view->window()->windowHandle();
+  }
+#ifdef QTPILOT_HAS_QML
+  else if (auto* item = qobject_cast<QQuickItem*>(obj)) {
+    item->forceActiveFocus();
+    window = item->window();
+  }
+#endif
+  else if (auto* widget = qobject_cast<QWidget*>(obj)) {
+    // A window keeps its focus, as a keyboard's key goes to whatever has it there.
+    if (!widget->isWindow()) {
+      widget->setFocus(Qt::OtherFocusReason);
+    }
+    window = widget->window()->windowHandle();
+  } else if (auto* w = qobject_cast<QWindow*>(obj)) {
+    window = w;
+  }
+  if (!window) {
+    throw JsonRpcException(
+        ErrorCode::kWidgetNotVisible,
+        QStringLiteral("No window to deliver keys to for %1 (not shown?)").arg(objectId),
+        QJsonObject{{QStringLiteral("objectId"), objectId}});
+  }
+  if (!text.isEmpty()) {
+    InputSimulator::sendTextThroughWindowSystem(window, text, modifiers);
+  }
+  if (!sequence.isEmpty()) {
+    InputSimulator::sendKeySequenceThroughWindowSystem(window, sequence);
+  }
+  return QJsonObject{{QStringLiteral("ok"), true},
+                     {QStringLiteral("route"), QStringLiteral("windowSystem")}};
+}
+
+/// Where a keyboard's key would go with nothing named: the focus window, else the active modal
+/// (an app that isn't in front has no focus window), else the first visible top-level window.
+QWindow* keyboardWindow() {
+  if (QWindow* focus = QGuiApplication::focusWindow()) {
+    return focus;
+  }
+  if (QGuiApplication::modalWindow()) {
+    return QGuiApplication::modalWindow();
+  }
+  const auto windows = QGuiApplication::topLevelWindows();
+  const auto shown = std::find_if(windows.cbegin(), windows.cend(),
+                                  [](const QWindow* w) { return w->isVisible(); });
+  return shown == windows.cend() ? nullptr : *shown;
+}
+
 QJsonObject handleUiSendKeys(const QJsonObject& params) {
-  QObject* obj = resolveObjectParam(params, QStringLiteral("qt.ui.sendKeys"));
+  // Route "windowSystem" takes no target, as a keyboard's key: it goes where the app's focus is.
+  // The registration reads objectId with a non-const operator[], so an absent id arrives as null.
+  QObject* obj =
+      !params.value(QStringLiteral("objectId")).toString().isEmpty() ||
+              params.value(QStringLiteral("route")).toString() != QLatin1String("windowSystem")
+          ? resolveObjectParam(params, QStringLiteral("qt.ui.sendKeys"))
+          : keyboardWindow();
   const QString objectId = params[QStringLiteral("objectId")].toString();
   const QString text = params[QStringLiteral("text")].toString();
   const QString sequence = params[QStringLiteral("sequence")].toString();
@@ -956,6 +1024,21 @@ QJsonObject handleUiSendKeys(const QJsonObject& params) {
 
   const Qt::KeyboardModifiers modifiers =
       ModifierParser::parse(rawModifiers, QStringLiteral("qt.ui.sendKeys"));
+
+  // "direct" (the default) hands the target a QKeyEvent. "windowSystem" focuses the target and
+  // delivers the key as the platform plugin does, through the ShortcutOverride round and the
+  // shortcut map, so shortcut routing can be checked without the OS posting keys.
+  const QString route = params.value(QStringLiteral("route")).toString(QStringLiteral("direct"));
+  if (route != QLatin1String("direct") && route != QLatin1String("windowSystem")) {
+    throw JsonRpcException(
+        JsonRpcError::kInvalidParams,
+        QStringLiteral("Unknown route '%1': use 'direct' or 'windowSystem'").arg(route),
+        QJsonObject{{QStringLiteral("method"), QStringLiteral("qt.ui.sendKeys")},
+                    {QStringLiteral("route"), route}});
+  }
+  if (route == QLatin1String("windowSystem")) {
+    return sendKeysThroughWindowSystem(obj, objectId, params, text, sequence, modifiers);
+  }
 
   if (auto* item = qobject_cast<QGraphicsObject*>(obj)) {
     QGraphicsView* requestedView =

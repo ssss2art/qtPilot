@@ -23,8 +23,10 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSet>
+#include <QShortcut>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QThread>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -228,6 +230,11 @@ class TestNativeModeApi : public QObject {
   void testUiClick();
   void testUiDoubleClick();
   void testUiSendKeys();
+  void testUiSendKeysWindowSystemRunsTheShortcutMap();
+  void testUiSendKeysWindowSystemLetsTheFocusWidgetOverride();
+  void testUiSendKeysRefusesAnUnknownRoute();
+  void testUiSendKeysWindowSystemToAWindowKeepsItsFocus();
+  void testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWindow();
 
   // Name map (qt.names.*)
   void testNamesRegisterAndList();
@@ -1275,6 +1282,87 @@ void TestNativeModeApi::testUiSendKeys() {
   QEXPECT_THAT(result.isObject(), IsTrue());
   QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
   QEXPECT_THAT(m_testLineEdit->text(), QStrEq("Hello"));
+}
+
+// route "windowSystem" delivers a key as the platform plugin does (qt_handleKeyEvent): the
+// ShortcutOverride round, the shortcut map, then the focus widget.
+void TestNativeModeApi::testUiSendKeysWindowSystemRunsTheShortcutMap() {
+  int fired = 0;
+  auto* shortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+K")), m_testWindow);
+  connect(shortcut, &QShortcut::activated, this, [&fired] { ++fired; });
+  m_testWindow->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_testWindow));
+  const QString objectId = ObjectRegistry::instance()->objectId(m_testButton);
+
+  QJsonValue result = callResult(
+      "qt.ui.sendKeys",
+      QJsonObject{{"objectId", objectId}, {"sequence", "Ctrl+K"}, {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(result.toObject(), HasJsonField("route", QStrEq("windowSystem")));
+  QEXPECT_THAT(fired, Eq(1));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemLetsTheFocusWidgetOverride() {
+  // A line edit claims Delete in ShortcutOverride, so a window shortcut on Delete must not fire.
+  int fired = 0;
+  auto* shortcut = new QShortcut(QKeySequence(Qt::Key_Delete), m_testWindow);
+  connect(shortcut, &QShortcut::activated, this, [&fired] { ++fired; });
+  m_testWindow->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_testWindow));
+  m_testLineEdit->setText(QStringLiteral("ab"));
+  m_testLineEdit->setCursorPosition(0);
+
+  callResult("qt.ui.sendKeys",
+             QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                         {"sequence", "Delete"},
+                         {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(fired, Eq(0));
+  QEXPECT_THAT(m_testLineEdit->text(), QStrEq("b"));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemToAWindowKeepsItsFocus() {
+  // Naming the window sends the key to whatever the app has focused there, as a keyboard does:
+  // a check that set focus itself must not have it moved by the press.
+  m_testWindow->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_testWindow));
+  m_testLineEdit->clear();
+  m_testLineEdit->setFocus();
+  QApplication::processEvents();
+
+  callResult("qt.ui.sendKeys",
+             QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testWindow)},
+                         {"text", "hi"},
+                         {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(m_testLineEdit->text(), QStrEq("hi"));
+  QEXPECT_THAT(m_testLineEdit->hasFocus(), IsTrue());
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWindow() {
+  // As a keyboard's key: no target named, it goes to the app's focus window and what has focus
+  // there.
+  m_testWindow->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_testWindow));
+  m_testLineEdit->clear();
+  m_testLineEdit->setFocus();
+  QApplication::processEvents();
+
+  QJsonValue result =
+      callResult("qt.ui.sendKeys", QJsonObject{{"text", "ok"}, {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(m_testLineEdit->text(), QStrEq("ok"));
+}
+
+void TestNativeModeApi::testUiSendKeysRefusesAnUnknownRoute() {
+  const QJsonObject error = callExpectError(
+      "qt.ui.sendKeys",
+      QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                  {"sequence", "Delete"},
+                  {"route", "keyboard"}});
+  QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(JsonRpcError::kInvalidParams))));
 }
 
 // ========================================================================

@@ -716,9 +716,16 @@ def register_native_tools(mcp: FastMCP) -> None:
         sequence: str | None = None,
         viewObjectId: str | None = None,
         modifiers: str | list[str] | None = None,
+        route: str | None = None,
         ctx: Context = None,
     ) -> dict:
         """Send key input to a widget or QGraphicsView scene item.
+
+        `route` picks how the key is delivered. "direct" (the default) hands
+        the target a key event. "windowSystem" focuses the target and delivers
+        the key as the platform does: the ShortcutOverride round, the
+        application's shortcut map, then the focus object. Use it to check
+        shortcut routing, which "direct" skips in a Qt Quick window.
 
         For QGraphicsObject scene items, pass viewObjectId when the scene has
         more than one rendering view.
@@ -731,6 +738,7 @@ def register_native_tools(mcp: FastMCP) -> None:
         Example: qt_ui_sendKeys(objectId="TextBox_...", text="hello", viewObjectId="layoutView")
         Example: qt_ui_sendKeys(objectId="canvas", text="a", modifiers="ctrl")
         Example: qt_ui_sendKeys(objectId="canvas", sequence="Ctrl+Shift+A")
+        Example: qt_ui_sendKeys(objectId="mainWindow", sequence="Ctrl+S", route="windowSystem")
         """
         from qtpilot.server import require_probe
 
@@ -743,6 +751,8 @@ def register_native_tools(mcp: FastMCP) -> None:
             params["viewObjectId"] = viewObjectId
         if modifiers is not None:
             params["modifiers"] = modifiers
+        if route is not None:
+            params["route"] = route
         return await require_probe().call("qt.ui.sendKeys", params)
 
     @mcp.tool
