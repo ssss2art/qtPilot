@@ -616,6 +616,8 @@ void giveKeyboardTo(QWindow* window) {
 #else
   QWindowSystemInterface::handleWindowActivated(window, Qt::OtherFocusReason);
 #endif
+  // In order, after the reports already queued: not every event dispatcher hands these on.
+  QWindowSystemInterface::sendWindowSystemEvents(QEventLoop::AllEvents);
 #else
   window->requestActivate();
 #endif
