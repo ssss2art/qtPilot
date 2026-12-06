@@ -17,6 +17,7 @@
 #include <QApplication>
 #include <QDialog>
 #include <QElapsedTimer>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
@@ -30,6 +31,7 @@
 #include <QThread>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QWindow>
 #include <QtTest>
 
 using namespace qtPilot;
@@ -149,6 +151,12 @@ class PointerSink : public QObject {
 /// system, objects, properties, methods, signals, ui, names.
 /// Also verifies ResponseEnvelope format, ObjectResolver multi-style
 /// resolution, and structured error responses.
+/// A window its first key press removes, as Escape removes a dialog.
+class ClosesOnKeyWindow final : public QWindow {
+ protected:
+  void keyPressEvent(QKeyEvent*) override { deleteLater(); }
+};
+
 class TestNativeModeApi : public QObject {
   Q_OBJECT
 
@@ -235,6 +243,13 @@ class TestNativeModeApi : public QObject {
   void testUiSendKeysRefusesAnUnknownRoute();
   void testUiSendKeysWindowSystemToAWindowKeepsItsFocus();
   void testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWindow();
+  void testUiSendKeysWindowSystemTextWithModifiersRunsTheShortcutMap();
+  void testUiSendKeysWindowSystemRefusesSequenceWithModifiers();
+  void testUiSendKeysRefusesAnUnknownRouteBeforeLookingForATarget();
+  void testUiSendKeysWindowSystemRefusesANonVisualObject();
+  void testUiSendKeysWindowSystemRefusesAWidgetThatWasNeverShown();
+  void testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWindow();
+  void testUiSendKeysDirectRouteByNameIsTheDefault();
 
   // Name map (qt.names.*)
   void testNamesRegisterAndList();
@@ -1354,6 +1369,94 @@ void TestNativeModeApi::testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWind
   QApplication::processEvents();
   QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
   QEXPECT_THAT(m_testLineEdit->text(), QStrEq("ok"));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemTextWithModifiersRunsTheShortcutMap() {
+  // text with modifiers is a chord per character, so it reaches the shortcut map as a sequence
+  // does.
+  int fired = 0;
+  auto* shortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+K")), m_testWindow);
+  connect(shortcut, &QShortcut::activated, this, [&fired] { ++fired; });
+  m_testWindow->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_testWindow));
+  m_testLineEdit->clear();
+
+  callResult("qt.ui.sendKeys",
+             QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                         {"text", "k"},
+                         {"modifiers", "ctrl"},
+                         {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(fired, Eq(1));
+  QEXPECT_THAT(m_testLineEdit->text(), QStrEq(""));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemRefusesSequenceWithModifiers() {
+  // The same rule as the direct route: a sequence spells its own modifiers.
+  const QJsonObject error = callExpectError(
+      "qt.ui.sendKeys",
+      QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                  {"sequence", "K"},
+                  {"modifiers", "ctrl"},
+                  {"route", "windowSystem"}});
+  QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(JsonRpcError::kInvalidParams))));
+}
+
+void TestNativeModeApi::testUiSendKeysRefusesAnUnknownRouteBeforeLookingForATarget() {
+  // With no objectId either, the answer names the route, not a missing target.
+  const QJsonObject error =
+      callExpectError("qt.ui.sendKeys", QJsonObject{{"sequence", "Delete"}, {"route", "keyboard"}});
+  QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(JsonRpcError::kInvalidParams))));
+  QEXPECT_THAT(error[QStringLiteral("message")].toString(), QStrContains("Unknown route"));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemRefusesANonVisualObject() {
+  QObject plain;
+  plain.setObjectName(QStringLiteral("plainObject"));
+  const QJsonObject error = callExpectError(
+      "qt.ui.sendKeys", QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(&plain)},
+                                    {"sequence", "Delete"},
+                                    {"route", "windowSystem"}});
+  QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(ErrorCode::kObjectNotWidget))));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemRefusesAWidgetThatWasNeverShown() {
+  // No native window yet, so nowhere for the window system to deliver a key.
+  QWidget neverShown;
+  neverShown.setObjectName(QStringLiteral("neverShown"));
+  const QJsonObject error = callExpectError(
+      "qt.ui.sendKeys", QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(&neverShown)},
+                                    {"sequence", "Delete"},
+                                    {"route", "windowSystem"}});
+  QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(ErrorCode::kWidgetNotVisible))));
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWindow() {
+  // As Escape on a dialog: the press removes the window, so there is nothing to release into.
+  QPointer<QWindow> window = new ClosesOnKeyWindow();
+  window->setObjectName(QStringLiteral("closesOnKey"));
+  window->show();
+
+  QJsonValue result = callResult(
+      "qt.ui.sendKeys", QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(window)},
+                                    {"sequence", "Escape"},
+                                    {"route", "windowSystem"}});
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(window.isNull(), IsTrue());
+  delete window;
+}
+
+void TestNativeModeApi::testUiSendKeysDirectRouteByNameIsTheDefault() {
+  m_testLineEdit->clear();
+  QJsonValue result =
+      callResult("qt.ui.sendKeys",
+                 QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                             {"text", "Hi"},
+                             {"route", "direct"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(result.toObject().contains(QStringLiteral("route")), IsFalse());
+  QEXPECT_THAT(m_testLineEdit->text(), QStrEq("Hi"));
 }
 
 void TestNativeModeApi::testUiSendKeysRefusesAnUnknownRoute() {

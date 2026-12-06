@@ -216,3 +216,28 @@ class TestSmartDefaults:
                 "qt.ui.sendKeys",
                 {"objectId": "input", "sequence": "Return"},
             )
+
+    @pytest.mark.asyncio
+    async def test_ui_sendKeys_passes_the_route_through(self, mock_probe):
+        with patch("qtpilot.server.require_probe", return_value=mock_probe):
+            mcp = create_server(mode="native")
+            async with Client(mcp) as client:
+                await client.call_tool(
+                    "qt_ui_sendKeys",
+                    {"objectId": "window", "sequence": "Ctrl+S", "route": "windowSystem"},
+                )
+            mock_probe.call.assert_awaited_once_with(
+                "qt.ui.sendKeys",
+                {"objectId": "window", "sequence": "Ctrl+S", "route": "windowSystem"},
+            )
+
+    @pytest.mark.asyncio
+    async def test_ui_sendKeys_leaves_the_route_out_by_default(self, mock_probe):
+        with patch("qtpilot.server.require_probe", return_value=mock_probe):
+            mcp = create_server(mode="native")
+            async with Client(mcp) as client:
+                await client.call_tool("qt_ui_sendKeys", {"objectId": "input", "text": "hi"})
+            mock_probe.call.assert_awaited_once_with(
+                "qt.ui.sendKeys",
+                {"objectId": "input", "text": "hi"},
+            )

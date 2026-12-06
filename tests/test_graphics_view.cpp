@@ -176,6 +176,7 @@ class TestGraphicsView : public QObject {
   void uiClickRejectsAnOffViewportGraphicsObject();
   void uiDoubleClickAcceptsAGraphicsObject();
   void uiSendKeysAcceptsAGraphicsObject();
+  void uiSendKeysThroughTheWindowSystemReachesAGraphicsObject();
   void uiWheelOnAGraphicsObjectReachesItsViewportAtTheItem();
   void uiWheelSendsOneEventPerNotchWithSignAndModifiers();
   void uiWheelTrackpadSendsAPhasedGesture();
@@ -1001,6 +1002,30 @@ void TestGraphicsView::uiSendKeysAcceptsAGraphicsObject() {
   QEXPECT_THAT(spy.at(0).at(0).toString(), QStrEq(QStringLiteral("a")));
   QEXPECT_THAT(spy.at(1).at(0).toString(), QStrEq(QStringLiteral("b")));
   QEXPECT_THAT(spy.at(2).at(0).toString(), QStrEq(QStringLiteral("c")));
+}
+
+void TestGraphicsView::uiSendKeysThroughTheWindowSystemReachesAGraphicsObject() {
+  // The same target rules as the direct route: the item takes scene focus, its view's viewport
+  // takes widget focus, and the key enters at the view's window.
+  m_view->window()->activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(m_view->window()));
+  QSignalSpy spy(m_item, &TestSceneItem::keyText);
+
+  const QJsonObject result =
+      callResult(QStringLiteral("qt.ui.sendKeys"),
+                 QJsonObject{
+                     {QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(m_item)},
+                     {QStringLiteral("viewObjectId"), ObjectRegistry::instance()->objectId(m_view)},
+                     {QStringLiteral("text"), QStringLiteral("ab")},
+                     {QStringLiteral("route"), QStringLiteral("windowSystem")}})
+          .toObject();
+  QApplication::processEvents();
+
+  QEXPECT_THAT(result, AllOf(JsonField("ok", true),
+                             JsonField("route", QStrEq(QStringLiteral("windowSystem")))));
+  QEXPECT_THAT(spy.size(), Eq(2));
+  QEXPECT_THAT(spy.at(0).at(0).toString(), QStrEq(QStringLiteral("a")));
+  QEXPECT_THAT(spy.at(1).at(0).toString(), QStrEq(QStringLiteral("b")));
 }
 
 void TestGraphicsView::inspectGeometryPartCoversGraphicsObjects() {

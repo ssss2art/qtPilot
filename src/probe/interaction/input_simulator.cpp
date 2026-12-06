@@ -20,10 +20,11 @@
 QT_BEGIN_NAMESPACE
 // QtGui's window-system key entry, exported for QTest, which declares it the same way
 // (qtestkeyboard.h). A key press goes through the ShortcutOverride round and the shortcut map
-// before reaching the window's focus object, as one from the platform plugin does.
+// before reaching the window's focus object, as one from the platform plugin does. No default
+// arguments here: QTest's declaration has them, and a second set in one translation unit is an
+// error.
 Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* w, QEvent::Type t, int k, Qt::KeyboardModifiers mods,
-                                    const QString& text = QString(), bool autorep = false,
-                                    ushort count = 1);
+                                    const QString& text, bool autorep, ushort count);
 QT_END_NAMESPACE
 
 namespace qtPilot {
@@ -582,6 +583,12 @@ void InputSimulator::sendKeySequence(QWindow* window, const QString& sequence) {
 
 namespace {
 
+/// One key event into @p window, as the platform plugin delivers one: not a repeat, counted once.
+void deliverKey(QWindow* window, QEvent::Type type, Qt::Key key, Qt::KeyboardModifiers modifiers,
+                const QString& text) {
+  qt_handleKeyEvent(window, type, key, modifiers, text, false, 1);
+}
+
 /// The text a keyboard sends with @p key, as QTest::keyToAscii gives it: what a text field
 /// would insert. Keys that insert nothing, and chords with Ctrl or Meta, send none.
 QString keyText(Qt::Key key, Qt::KeyboardModifiers modifiers) {
@@ -624,12 +631,12 @@ void InputSimulator::sendKeyThroughWindowSystem(QWindow* window, Qt::Key key,
   }
   const QString text = keyText(key, modifiers);
   QPointer<QWindow> guard(window);
-  qt_handleKeyEvent(window, QEvent::KeyPress, key, modifiers, text);
+  deliverKey(window, QEvent::KeyPress, key, modifiers, text);
   QCoreApplication::processEvents();
   if (!guard) {
     return;  // the key closed its window, as Escape on a dialog does
   }
-  qt_handleKeyEvent(window, QEvent::KeyRelease, key, modifiers, text);
+  deliverKey(window, QEvent::KeyRelease, key, modifiers, text);
   QCoreApplication::processEvents();
 }
 
@@ -660,9 +667,9 @@ void InputSimulator::sendTextThroughWindowSystem(QWindow* window, const QString&
     }
     const QString one(ch);
     const auto key = static_cast<Qt::Key>(ch.isLetter() ? ch.toUpper().unicode() : ch.unicode());
-    qt_handleKeyEvent(window, QEvent::KeyPress, key, modifiers, one);
+    deliverKey(window, QEvent::KeyPress, key, modifiers, one);
     if (guard) {
-      qt_handleKeyEvent(window, QEvent::KeyRelease, key, modifiers, one);
+      deliverKey(window, QEvent::KeyRelease, key, modifiers, one);
     }
   }
   if (guard) {

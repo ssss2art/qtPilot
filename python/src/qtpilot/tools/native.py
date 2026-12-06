@@ -725,7 +725,8 @@ def register_native_tools(mcp: FastMCP) -> None:
         the target a key event. "windowSystem" focuses the target and delivers
         the key as the platform does: the ShortcutOverride round, the
         application's shortcut map, then the focus object. Use it to check
-        shortcut routing, which "direct" skips in a Qt Quick window.
+        shortcut routing: there a key is handled once, by a shortcut or else
+        by the focus object, where "direct" always reaches the target.
 
         For QGraphicsObject scene items, pass viewObjectId when the scene has
         more than one rendering view.

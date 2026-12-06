@@ -964,6 +964,13 @@ QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
     window = widget->window()->windowHandle();
   } else if (auto* w = qobject_cast<QWindow*>(obj)) {
     window = w;
+  } else if (obj) {
+    throw JsonRpcException(
+        ErrorCode::kObjectNotWidget,
+        QStringLiteral("Object is not a widget, window, or item: %1").arg(objectId),
+        QJsonObject{
+            {QStringLiteral("objectId"), objectId},
+            {QStringLiteral("className"), QString::fromUtf8(obj->metaObject()->className())}});
   }
   if (!window) {
     throw JsonRpcException(
@@ -997,11 +1004,23 @@ QWindow* keyboardWindow() {
 }
 
 QJsonObject handleUiSendKeys(const QJsonObject& params) {
+  // "direct" (the default) hands the target a QKeyEvent. "windowSystem" focuses the target and
+  // delivers the key as the platform plugin does, through the ShortcutOverride round and the
+  // shortcut map, so shortcut routing can be checked without the OS posting keys.
+  const QString route = params.value(QStringLiteral("route")).toString(QStringLiteral("direct"));
+  if (route != QLatin1String("direct") && route != QLatin1String("windowSystem")) {
+    throw JsonRpcException(
+        JsonRpcError::kInvalidParams,
+        QStringLiteral("Unknown route '%1': use 'direct' or 'windowSystem'").arg(route),
+        QJsonObject{{QStringLiteral("method"), QStringLiteral("qt.ui.sendKeys")},
+                    {QStringLiteral("route"), route}});
+  }
+  const bool throughWindowSystem = route == QLatin1String("windowSystem");
+
   // Route "windowSystem" takes no target, as a keyboard's key: it goes where the app's focus is.
   // The registration reads objectId with a non-const operator[], so an absent id arrives as null.
   QObject* obj =
-      !params.value(QStringLiteral("objectId")).toString().isEmpty() ||
-              params.value(QStringLiteral("route")).toString() != QLatin1String("windowSystem")
+      !throughWindowSystem || !params.value(QStringLiteral("objectId")).toString().isEmpty()
           ? resolveObjectParam(params, QStringLiteral("qt.ui.sendKeys"))
           : keyboardWindow();
   const QString objectId = params[QStringLiteral("objectId")].toString();
@@ -1025,18 +1044,7 @@ QJsonObject handleUiSendKeys(const QJsonObject& params) {
   const Qt::KeyboardModifiers modifiers =
       ModifierParser::parse(rawModifiers, QStringLiteral("qt.ui.sendKeys"));
 
-  // "direct" (the default) hands the target a QKeyEvent. "windowSystem" focuses the target and
-  // delivers the key as the platform plugin does, through the ShortcutOverride round and the
-  // shortcut map, so shortcut routing can be checked without the OS posting keys.
-  const QString route = params.value(QStringLiteral("route")).toString(QStringLiteral("direct"));
-  if (route != QLatin1String("direct") && route != QLatin1String("windowSystem")) {
-    throw JsonRpcException(
-        JsonRpcError::kInvalidParams,
-        QStringLiteral("Unknown route '%1': use 'direct' or 'windowSystem'").arg(route),
-        QJsonObject{{QStringLiteral("method"), QStringLiteral("qt.ui.sendKeys")},
-                    {QStringLiteral("route"), route}});
-  }
-  if (route == QLatin1String("windowSystem")) {
+  if (throughWindowSystem) {
     return sendKeysThroughWindowSystem(obj, objectId, params, text, sequence, modifiers);
   }
 

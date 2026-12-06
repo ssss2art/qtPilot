@@ -68,6 +68,11 @@ class TestQmlInteraction : public QObject {
   void testSendKeysRejectsNonVisualObject();
   void testSendKeysStopsWhenItemIsDestroyedByText();
   void testComputerUseKeyActivatesQuickShortcuts();
+  void testUiSendKeysWindowSystemOffersTheShortcutBeforeTheFocusItem();
+  void testUiSendKeysWindowSystemActivatesAQuickShortcut();
+  void testUiSendKeysWindowSystemFocusesTheQuickItemAndTypes();
+  void testUiSendKeysWindowSystemLetsATextFieldKeepAShortcutKey();
+  void testUiSendKeysWindowSystemOnUnattachedItemIsRejected();
 
   void testEventCaptureSeesQuickTargets();
   void testEventCaptureIgnoresNonVisualObjects();
@@ -368,6 +373,166 @@ void TestQmlInteraction::testSendKeysStopsWhenItemIsDestroyedByText() {
 
   const QString message = errorOf(response);
   QEXPECT_THAT(message, QStrContains("destroyed while typing"));
+}
+
+namespace {
+
+/// A shown, active Quick window holding the root item of @p qml.
+struct QuickScene {
+  QQmlEngine engine;
+  QQuickWindow window;
+  std::unique_ptr<QObject> root;
+
+  explicit QuickScene(const QByteArray& qml) {
+    QQmlComponent component(&engine);
+    component.setData(qml, QUrl());
+    root.reset(component.create());
+    if (auto* item = qobject_cast<QQuickItem*>(root.get())) {
+      window.setGeometry(0, 0, 200, 150);
+      item->setParentItem(window.contentItem());
+      item->setSize(QSizeF(200, 150));
+      window.show();
+      window.requestActivate();
+    }
+  }
+
+  QQuickItem* item() const { return qobject_cast<QQuickItem*>(root.get()); }
+  QQuickItem* named(const QString& name) const { return root->findChild<QQuickItem*>(name); }
+};
+
+const QByteArray kShortcutAndFields = R"(
+  import QtQuick 2.15
+
+  Item {
+    id: root
+    property int saves: 0
+    property int plainKeys: 0
+    focus: true
+
+    Shortcut { sequence: "Ctrl+K"; onActivated: root.saves++ }
+    Shortcut { sequence: "A"; onActivated: root.plainKeys++ }
+    TextInput { objectName: "first"; width: 100; height: 20 }
+    TextInput { objectName: "second"; y: 30; width: 100; height: 20 }
+  }
+)";
+
+}  // namespace
+
+// A keyboard's key is handled once: by a shortcut, or else by the focus item. Route
+// "windowSystem" keeps to that, where a QKeyEvent handed to the item (route "direct") reaches the
+// item whatever the shortcut map did with it.
+void TestQmlInteraction::testUiSendKeysWindowSystemOffersTheShortcutBeforeTheFocusItem() {
+  QuickScene scene(R"(
+    import QtQuick 2.15
+
+    Item {
+      id: root
+      property int saves: 0
+      property int taken: 0
+      focus: true
+      Keys.onPressed: (event) => { root.taken++; event.accepted = true }
+      Shortcut { sequence: "Ctrl+K"; onActivated: root.saves++ }
+    }
+  )");
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  scene.item()->forceActiveFocus();
+  const QString itemId = ObjectRegistry::instance()->objectId(scene.item());
+
+  call(QStringLiteral("qt.ui.sendKeys"),
+       QJsonObject{{QStringLiteral("objectId"), itemId},
+                   {QStringLiteral("sequence"), QStringLiteral("Ctrl+K")},
+                   {QStringLiteral("route"), QStringLiteral("windowSystem")}});
+  QTRY_COMPARE(scene.item()->property("saves").toInt(), 1);
+  QEXPECT_THAT(scene.item()->property("taken").toInt(), Eq(0));
+
+  // A key no shortcut wants goes on to the focus item.
+  call(QStringLiteral("qt.ui.sendKeys"),
+       QJsonObject{{QStringLiteral("objectId"), itemId},
+                   {QStringLiteral("sequence"), QStringLiteral("Ctrl+J")},
+                   {QStringLiteral("route"), QStringLiteral("windowSystem")}});
+  QTRY_COMPARE(scene.item()->property("taken").toInt(), 1);
+  QEXPECT_THAT(scene.item()->property("saves").toInt(), Eq(1));
+}
+
+void TestQmlInteraction::testUiSendKeysWindowSystemActivatesAQuickShortcut() {
+  QuickScene scene(kShortcutAndFields);
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  scene.item()->forceActiveFocus();
+  const QString windowId = ObjectRegistry::instance()->objectId(&scene.window);
+
+  // No target named: the key goes to the focus window, as a keyboard's does.
+  const QJsonObject response =
+      call(QStringLiteral("qt.ui.sendKeys"),
+           QJsonObject{{QStringLiteral("sequence"), QStringLiteral("Ctrl+K")},
+                       {QStringLiteral("route"), QStringLiteral("windowSystem")}});
+  QEXPECT_THAT(response, DoesNotHaveJsonField("error"));
+  QEXPECT_THAT(response[QStringLiteral("result")].toObject()[QStringLiteral("result")].toObject(),
+               HasJsonField("route", QStrEq("windowSystem")));
+  QTRY_COMPARE(scene.item()->property("saves").toInt(), 1);
+
+  QEXPECT_THAT(call(QStringLiteral("qt.ui.sendKeys"),
+                    QJsonObject{{QStringLiteral("objectId"), windowId},
+                                {QStringLiteral("sequence"), QStringLiteral("Ctrl+K")},
+                                {QStringLiteral("route"), QStringLiteral("windowSystem")}}),
+               DoesNotHaveJsonField("error"));
+  QTRY_COMPARE(scene.item()->property("saves").toInt(), 2);
+}
+
+void TestQmlInteraction::testUiSendKeysWindowSystemFocusesTheQuickItemAndTypes() {
+  QuickScene scene(kShortcutAndFields);
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  QQuickItem* first = scene.named(QStringLiteral("first"));
+  QQuickItem* second = scene.named(QStringLiteral("second"));
+  QVERIFY(first && second);
+  first->forceActiveFocus();
+
+  QEXPECT_THAT(
+      call(QStringLiteral("qt.ui.sendKeys"),
+           QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(second)},
+                       {QStringLiteral("text"), QStringLiteral("hi")},
+                       {QStringLiteral("route"), QStringLiteral("windowSystem")}}),
+      DoesNotHaveJsonField("error"));
+  QTRY_COMPARE(second->property("text").toString(), QStringLiteral("hi"));
+  QEXPECT_THAT(second->hasActiveFocus(), IsTrue());
+  QEXPECT_THAT(first->property("text").toString(), QStrEq(""));
+}
+
+void TestQmlInteraction::testUiSendKeysWindowSystemLetsATextFieldKeepAShortcutKey() {
+  // A text field claims a printable key in the ShortcutOverride round, so typing "a" into one
+  // must not run the single-key shortcut on A. With focus off the field, the shortcut runs.
+  QuickScene scene(kShortcutAndFields);
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  QQuickItem* first = scene.named(QStringLiteral("first"));
+  QVERIFY(first);
+
+  call(QStringLiteral("qt.ui.sendKeys"),
+       QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(first)},
+                   {QStringLiteral("sequence"), QStringLiteral("A")},
+                   {QStringLiteral("route"), QStringLiteral("windowSystem")}});
+  QTRY_COMPARE(first->property("text").toString(), QStringLiteral("a"));
+  QEXPECT_THAT(scene.item()->property("plainKeys").toInt(), Eq(0));
+
+  call(QStringLiteral("qt.ui.sendKeys"),
+       QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(scene.item())},
+                   {QStringLiteral("sequence"), QStringLiteral("A")},
+                   {QStringLiteral("route"), QStringLiteral("windowSystem")}});
+  QTRY_COMPARE(scene.item()->property("plainKeys").toInt(), 1);
+  QEXPECT_THAT(first->property("text").toString(), QStrEq("a"));
+}
+
+void TestQmlInteraction::testUiSendKeysWindowSystemOnUnattachedItemIsRejected() {
+  QQuickItem item;
+  item.setObjectName(QStringLiteral("unattachedKeysItem"));
+  const QString message = errorOf(
+      call(QStringLiteral("qt.ui.sendKeys"),
+           QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(&item)},
+                       {QStringLiteral("text"), QStringLiteral("x")},
+                       {QStringLiteral("route"), QStringLiteral("windowSystem")}}));
+  QEXPECT_THAT(message, QStrContains("No window to deliver keys to"));
 }
 
 void TestQmlInteraction::testComputerUseKeyActivatesQuickShortcuts() {
