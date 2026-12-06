@@ -24,9 +24,9 @@
 
 namespace qtPilot {
 
-std::expected<QJsonObject, QString> HitTest::widgetGeometryExpected(QWidget* widget) {
+qtPilot::expected<QJsonObject, QString> HitTest::widgetGeometryExpected(QWidget* widget) {
   if (!widget) {
-    return std::unexpected(QStringLiteral("widgetGeometryExpected: widget cannot be null"));
+    return qtPilot::unexpected(QStringLiteral("widgetGeometryExpected: widget cannot be null"));
   }
 
   QJsonObject result;

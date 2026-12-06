@@ -44,14 +44,14 @@ QString SymbolicNameMap::resolve(const QString& symbolicName) const {
   return res.has_value() ? *res : QString();
 }
 
-std::expected<QString, QString> SymbolicNameMap::resolveExpected(
+qtPilot::expected<QString, QString> SymbolicNameMap::resolveExpected(
     const QString& symbolicName) const {
   QMutexLocker locker(&m_mutex);
   auto it = m_nameMap.constFind(symbolicName);
   if (it != m_nameMap.constEnd()) {
     return it.value();
   }
-  return std::unexpected(QStringLiteral("Symbolic name '%1' not registered").arg(symbolicName));
+  return qtPilot::unexpected(QStringLiteral("Symbolic name '%1' not registered").arg(symbolicName));
 }
 
 void SymbolicNameMap::registerName(const QString& name, const QString& path) {
@@ -77,11 +77,11 @@ bool SymbolicNameMap::loadFromFile(const QString& filePath) {
   return loadFromFileExpected(filePath).has_value();
 }
 
-std::expected<void, QString> SymbolicNameMap::loadFromFileExpected(const QString& filePath) {
+qtPilot::expected<void, QString> SymbolicNameMap::loadFromFileExpected(const QString& filePath) {
   QFile file(filePath);
   if (!file.open(QIODevice::ReadOnly)) {
     qWarning() << "SymbolicNameMap: Failed to open" << filePath;
-    return std::unexpected(
+    return qtPilot::unexpected(
         QStringLiteral("Failed to open file '%1': %2").arg(filePath, file.errorString()));
   }
 
@@ -91,13 +91,13 @@ std::expected<void, QString> SymbolicNameMap::loadFromFileExpected(const QString
 
   if (parseError.error != QJsonParseError::NoError) {
     qWarning() << "SymbolicNameMap: Parse error in" << filePath << ":" << parseError.errorString();
-    return std::unexpected(
+    return qtPilot::unexpected(
         QStringLiteral("JSON parse error in '%1': %2").arg(filePath, parseError.errorString()));
   }
 
   if (!doc.isObject()) {
     qWarning() << "SymbolicNameMap: Expected JSON object in" << filePath;
-    return std::unexpected(QStringLiteral("Expected JSON object in '%1'").arg(filePath));
+    return qtPilot::unexpected(QStringLiteral("Expected JSON object in '%1'").arg(filePath));
   }
 
   QMutexLocker locker(&m_mutex);
@@ -118,7 +118,7 @@ bool SymbolicNameMap::saveToFile(const QString& filePath) const {
   return saveToFileExpected(filePath).has_value();
 }
 
-std::expected<void, QString> SymbolicNameMap::saveToFileExpected(const QString& filePath) const {
+qtPilot::expected<void, QString> SymbolicNameMap::saveToFileExpected(const QString& filePath) const {
   QJsonObject obj;
   {
     QMutexLocker locker(&m_mutex);
@@ -130,7 +130,7 @@ std::expected<void, QString> SymbolicNameMap::saveToFileExpected(const QString& 
   QFile file(filePath);
   if (!file.open(QIODevice::WriteOnly)) {
     qWarning() << "SymbolicNameMap: Failed to write" << filePath;
-    return std::unexpected(
+    return qtPilot::unexpected(
         QStringLiteral("Failed to write file '%1': %2").arg(filePath, file.errorString()));
   }
 

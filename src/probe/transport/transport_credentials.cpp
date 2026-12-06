@@ -14,14 +14,14 @@
 
 namespace qtPilot {
 namespace {
-std::expected<QByteArray, QString> readCredential(const QString& path, qint64 limit) {
+qtPilot::expected<QByteArray, QString> readCredential(const QString& path, qint64 limit) {
   QFile file(path);
   if (!file.open(QIODevice::ReadOnly)) {
-    return std::unexpected(QStringLiteral("Cannot read configured credential file"));
+    return qtPilot::unexpected(QStringLiteral("Cannot read configured credential file"));
   }
   const auto bytes = file.read(limit + 1);
   if (bytes.isEmpty() || bytes.size() > limit) {
-    return std::unexpected(QStringLiteral("Invalid credential file size"));
+    return qtPilot::unexpected(QStringLiteral("Invalid credential file size"));
   }
   return bytes;
 }
@@ -45,12 +45,12 @@ bool TransportCredentials::accepts(const QByteArray& authorization) const {
   return difference == 0;
 }
 
-std::expected<TransportCredentials, QString> loadTransportCredentials(const NetworkPolicy& policy) {
+qtPilot::expected<TransportCredentials, QString> loadTransportCredentials(const NetworkPolicy& policy) {
   TransportCredentials credentials;
   if (policy.authenticationRequired()) {
     auto token = readCredential(policy.tokenFile, 258);
     if (!token) {
-      return std::unexpected(token.error());
+      return qtPilot::unexpected(token.error());
     }
     if (token->endsWith('\n')) {
       token->chop(1);
@@ -60,19 +60,19 @@ std::expected<TransportCredentials, QString> loadTransportCredentials(const Netw
     }
     static const QRegularExpression s_tokenPattern(QStringLiteral("\\A[A-Za-z0-9_-]{32,256}\\z"));
     if (!s_tokenPattern.match(QString::fromLatin1(*token)).hasMatch()) {
-      return std::unexpected(QStringLiteral("Invalid authentication credential format"));
+      return qtPilot::unexpected(QStringLiteral("Invalid authentication credential format"));
     }
     credentials.tokenDigest = QCryptographicHash::hash(*token, QCryptographicHash::Sha256);
   }
   if (policy.tlsEnabled()) {
 #ifndef QT_NO_SSL
     if (!QSslSocket::supportsSsl()) {
-      return std::unexpected(QStringLiteral("TLS backend is unavailable"));
+      return qtPilot::unexpected(QStringLiteral("TLS backend is unavailable"));
     }
     auto certificate = readCredential(policy.certificateFile, 1024 * 1024);
     auto key = readCredential(policy.privateKeyFile, 1024 * 1024);
     if (!certificate || !key) {
-      return std::unexpected(QStringLiteral("Cannot read TLS credentials"));
+      return qtPilot::unexpected(QStringLiteral("Cannot read TLS credentials"));
     }
     const auto chain = QSslCertificate::fromData(*certificate, QSsl::Pem);
     QSslKey privateKey(*key, QSsl::Rsa, QSsl::Pem);
@@ -80,11 +80,11 @@ std::expected<TransportCredentials, QString> loadTransportCredentials(const Netw
       privateKey = QSslKey(*key, QSsl::Ec, QSsl::Pem);
     }
     if (chain.isEmpty() || privateKey.isNull()) {
-      return std::unexpected(QStringLiteral("Invalid TLS certificate or RSA/EC private key"));
+      return qtPilot::unexpected(QStringLiteral("Invalid TLS certificate or RSA/EC private key"));
     }
     const auto now = QDateTime::currentDateTimeUtc();
     if (chain.first().effectiveDate() > now || chain.first().expiryDate() <= now) {
-      return std::unexpected(QStringLiteral("TLS certificate is outside its validity period"));
+      return qtPilot::unexpected(QStringLiteral("TLS certificate is outside its validity period"));
     }
     credentials.tls = true;
     credentials.ssl = QSslConfiguration::defaultConfiguration();
@@ -93,7 +93,7 @@ std::expected<TransportCredentials, QString> loadTransportCredentials(const Netw
     credentials.ssl.setPrivateKey(privateKey);
     credentials.ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
 #else
-    return std::unexpected(QStringLiteral("TLS support is unavailable in this Qt build"));
+    return qtPilot::unexpected(QStringLiteral("TLS support is unavailable in this Qt build"));
 #endif
   }
   return credentials;

@@ -6,7 +6,7 @@
 #include "transport/jsonrpc_handler.h"  // For QTPILOT_EXPORT
 
 #include <atomic>
-#include <expected>
+#include "core/compat_expected.h"
 
 #include <QHash>
 #include <QMutex>
@@ -52,10 +52,10 @@ class QTPILOT_EXPORT ObjectResolver {
   /// @return The resolved QObject, or nullptr if not found.
   static QObject* resolve(const QString& id);
 
-  /// @brief Monadic resolution of an object identifier returning std::expected.
+  /// @brief Monadic resolution of an object identifier returning qtPilot::expected.
   /// @param id The object identifier string.
   /// @return QObject* on success, or ResolveError on failure.
-  static std::expected<QObject*, ResolveError> resolveExpected(const QString& id);
+  static qtPilot::expected<QObject*, ResolveError> resolveExpected(const QString& id);
 
   /// @brief Assign a numeric shorthand ID to an object.
   /// @param obj The object to assign an ID to.
@@ -70,7 +70,7 @@ class QTPILOT_EXPORT ObjectResolver {
   /// @brief Monadically look up an object by its numeric ID.
   /// @param numericId The numeric ID to look up.
   /// @return The object, or an error string if not found or deleted.
-  static std::expected<QObject*, QString> findByNumericIdExpected(int numericId);
+  static qtPilot::expected<QObject*, QString> findByNumericIdExpected(int numericId);
 
   /// @brief Clear all numeric ID assignments.
   ///

@@ -16,7 +16,7 @@ QMutex ObjectResolver::s_mutex;
 
 namespace {
 
-std::expected<QObject*, ObjectResolver::ResolveError> resolveNumeric(const QString& id) {
+qtPilot::expected<QObject*, ObjectResolver::ResolveError> resolveNumeric(const QString& id) {
   bool isNumeric = false;
   int numericId = -1;
 
@@ -27,7 +27,7 @@ std::expected<QObject*, ObjectResolver::ResolveError> resolveNumeric(const QStri
   }
 
   if (!isNumeric || numericId <= 0) {
-    return std::unexpected(ObjectResolver::ResolveError{
+    return qtPilot::unexpected(ObjectResolver::ResolveError{
         ObjectResolver::ResolveErrorKind::NotFound,
         id,
         QStringLiteral("Not a valid numeric ID: %1").arg(id),
@@ -44,7 +44,7 @@ std::expected<QObject*, ObjectResolver::ResolveError> resolveNumeric(const QStri
       });
 }
 
-std::expected<QObject*, ObjectResolver::ResolveError> resolveSymbolic(const QString& id) {
+qtPilot::expected<QObject*, ObjectResolver::ResolveError> resolveSymbolic(const QString& id) {
   return SymbolicNameMap::instance()
       ->resolveExpected(id)
       .transform_error([&id](const QString& err) {
@@ -55,7 +55,7 @@ std::expected<QObject*, ObjectResolver::ResolveError> resolveSymbolic(const QStr
         };
       })
       .and_then([&id](const QString& resolvedPath)
-                    -> std::expected<QObject*, ObjectResolver::ResolveError> {
+                    -> qtPilot::expected<QObject*, ObjectResolver::ResolveError> {
         return ObjectRegistry::instance()
             ->findByIdExpected(resolvedPath)
             .transform_error([&id, &resolvedPath](const QString&) {
@@ -69,12 +69,12 @@ std::expected<QObject*, ObjectResolver::ResolveError> resolveSymbolic(const QStr
       });
 }
 
-std::expected<QObject*, ObjectResolver::ResolveError> resolveHierarchical(const QString& id) {
+qtPilot::expected<QObject*, ObjectResolver::ResolveError> resolveHierarchical(const QString& id) {
   auto res = ObjectRegistry::instance()->findByIdExpected(id);
   if (res.has_value()) {
     return *res;
   }
-  return std::unexpected(ObjectResolver::ResolveError{
+  return qtPilot::unexpected(ObjectResolver::ResolveError{
       ObjectResolver::ResolveErrorKind::NotFound,
       id,
       res.error(),
@@ -83,10 +83,10 @@ std::expected<QObject*, ObjectResolver::ResolveError> resolveHierarchical(const 
 
 }  // namespace
 
-std::expected<QObject*, ObjectResolver::ResolveError> ObjectResolver::resolveExpected(
+qtPilot::expected<QObject*, ObjectResolver::ResolveError> ObjectResolver::resolveExpected(
     const QString& id) {
   if (id.isEmpty()) {
-    return std::unexpected(ResolveError{
+    return qtPilot::unexpected(ResolveError{
         ResolveErrorKind::EmptyId,
         id,
         QStringLiteral("Object identifier is empty"),
@@ -140,9 +140,9 @@ QObject* ObjectResolver::findByNumericId(int numericId) {
   return res.has_value() ? *res : nullptr;
 }
 
-std::expected<QObject*, QString> ObjectResolver::findByNumericIdExpected(int numericId) {
+qtPilot::expected<QObject*, QString> ObjectResolver::findByNumericIdExpected(int numericId) {
   if (numericId <= 0) {
-    return std::unexpected(QStringLiteral("Numeric ID must be positive: %1").arg(numericId));
+    return qtPilot::unexpected(QStringLiteral("Numeric ID must be positive: %1").arg(numericId));
   }
   QMutexLocker locker(&s_mutex);
   auto it = s_numericIds.constFind(numericId);
@@ -151,7 +151,7 @@ std::expected<QObject*, QString> ObjectResolver::findByNumericIdExpected(int num
       return obj;
     }
   }
-  return std::unexpected(
+  return qtPilot::unexpected(
       QStringLiteral("Numeric object ID #%1 not found or object deleted").arg(numericId));
 }
 
