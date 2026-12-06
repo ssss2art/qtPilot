@@ -70,6 +70,8 @@ class TestQmlInteraction : public QObject {
   void testComputerUseKeyActivatesQuickShortcuts();
   void testUiSendKeysWindowSystemOffersTheShortcutBeforeTheFocusItem();
   void testUiSendKeysWindowSystemActivatesAQuickShortcut();
+  void testUiSendKeysWindowSystemReachesAWindowThatIsNotTheFocusWindow();
+  void testUiSendKeysWindowSystemTypesInAWindowThatIsNotTheFocusWindow();
   void testUiSendKeysWindowSystemFocusesTheQuickItemAndTypes();
   void testUiSendKeysWindowSystemLetsATextFieldKeepAShortcutKey();
   void testUiSendKeysWindowSystemOnUnattachedItemIsRejected();
@@ -478,6 +480,55 @@ void TestQmlInteraction::testUiSendKeysWindowSystemActivatesAQuickShortcut() {
                                 {QStringLiteral("route"), QStringLiteral("windowSystem")}}),
                DoesNotHaveJsonField("error"));
   QTRY_COMPARE(scene.item()->property("saves").toInt(), 2);
+}
+
+// A keyboard's key arrives at the focus window, and Qt's shortcuts and focus item answer only
+// there. An app that the system won't bring to the front (a CI Mac's session) has no focus window:
+// the route makes the target's window the focus window first, as the window system reports one.
+void TestQmlInteraction::testUiSendKeysWindowSystemReachesAWindowThatIsNotTheFocusWindow() {
+  QuickScene scene(kShortcutAndFields);
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  QQuickItem* first = scene.named(QStringLiteral("first"));
+  QVERIFY(first);
+
+  QWindow other;
+  other.setGeometry(220, 0, 100, 100);
+  other.show();
+  other.requestActivate();
+  QTRY_COMPARE(QGuiApplication::focusWindow(), &other);
+
+  QEXPECT_THAT(
+      call(QStringLiteral("qt.ui.sendKeys"),
+           QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(first)},
+                       {QStringLiteral("sequence"), QStringLiteral("Ctrl+K")},
+                       {QStringLiteral("route"), QStringLiteral("windowSystem")}}),
+      DoesNotHaveJsonField("error"));
+  QTRY_COMPARE(scene.item()->property("saves").toInt(), 1);
+  QEXPECT_THAT(QGuiApplication::focusWindow(), Eq(&scene.window));
+}
+
+void TestQmlInteraction::testUiSendKeysWindowSystemTypesInAWindowThatIsNotTheFocusWindow() {
+  QuickScene scene(kShortcutAndFields);
+  QVERIFY(scene.item());
+  QTRY_VERIFY(scene.window.isActive());
+  QQuickItem* first = scene.named(QStringLiteral("first"));
+  QVERIFY(first);
+
+  QWindow other;
+  other.setGeometry(220, 0, 100, 100);
+  other.show();
+  other.requestActivate();
+  QTRY_COMPARE(QGuiApplication::focusWindow(), &other);
+
+  QEXPECT_THAT(
+      call(QStringLiteral("qt.ui.sendKeys"),
+           QJsonObject{{QStringLiteral("objectId"), ObjectRegistry::instance()->objectId(first)},
+                       {QStringLiteral("text"), QStringLiteral("hi")},
+                       {QStringLiteral("route"), QStringLiteral("windowSystem")}}),
+      DoesNotHaveJsonField("error"));
+  QTRY_COMPARE(first->property("text").toString(), QStringLiteral("hi"));
+  QEXPECT_THAT(first->hasActiveFocus(), IsTrue());
 }
 
 void TestQmlInteraction::testUiSendKeysWindowSystemFocusesTheQuickItemAndTypes() {

@@ -240,9 +240,11 @@ class TestNativeModeApi : public QObject {
   void testUiSendKeys();
   void testUiSendKeysWindowSystemRunsTheShortcutMap();
   void testUiSendKeysWindowSystemLetsTheFocusWidgetOverride();
+  void testUiSendKeysWindowSystemReachesAWindowThatIsNotActive();
   void testUiSendKeysRefusesAnUnknownRoute();
   void testUiSendKeysWindowSystemToAWindowKeepsItsFocus();
   void testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWindow();
+  void testUiSendKeysWindowSystemWithNoTargetGoesToAModalDialogOverTheFocusWindow();
   void testUiSendKeysWindowSystemTextWithModifiersRunsTheShortcutMap();
   void testUiSendKeysWindowSystemRefusesSequenceWithModifiers();
   void testUiSendKeysRefusesAnUnknownRouteBeforeLookingForATarget();
@@ -1337,6 +1339,28 @@ void TestNativeModeApi::testUiSendKeysWindowSystemLetsTheFocusWidgetOverride() {
   QEXPECT_THAT(m_testLineEdit->text(), QStrEq("b"));
 }
 
+// A window shortcut answers only in the active window. An app the system won't bring to the front
+// has none, so the route makes the target's window the focus window before the key.
+void TestNativeModeApi::testUiSendKeysWindowSystemReachesAWindowThatIsNotActive() {
+  int fired = 0;
+  auto* shortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+K")), m_testWindow);
+  connect(shortcut, &QShortcut::activated, this, [&fired] { ++fired; });
+  QWidget other;
+  other.show();
+  other.activateWindow();
+  QVERIFY(QTest::qWaitForWindowActive(&other));
+  QEXPECT_THAT(m_testWindow->isActiveWindow(), IsFalse());
+
+  callResult("qt.ui.sendKeys",
+             QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testLineEdit)},
+                         {"sequence", "Ctrl+K"},
+                         {"route", "windowSystem"}});
+  QApplication::processEvents();
+  QEXPECT_THAT(fired, Eq(1));
+  QEXPECT_THAT(m_testWindow->isActiveWindow(), IsTrue());
+  QEXPECT_THAT(m_testLineEdit->hasFocus(), IsTrue());
+}
+
 void TestNativeModeApi::testUiSendKeysWindowSystemToAWindowKeepsItsFocus() {
   // Naming the window sends the key to whatever the app has focused there, as a keyboard does:
   // a check that set focus itself must not have it moved by the press.
@@ -1369,6 +1393,26 @@ void TestNativeModeApi::testUiSendKeysWindowSystemWithNoTargetGoesToTheFocusWind
   QApplication::processEvents();
   QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
   QEXPECT_THAT(m_testLineEdit->text(), QStrEq("ok"));
+}
+
+// A modal dialog has the keyboard whatever Qt believes the focus window is: an app that isn't in
+// front is never told its dialog became the key window, and still calls the window behind it the
+// focus window.
+void TestNativeModeApi::
+    testUiSendKeysWindowSystemWithNoTargetGoesToAModalDialogOverTheFocusWindow() {
+  QDialog dialog(m_testWindow);
+  dialog.setModal(true);
+  dialog.show();
+  QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+  // The state such an app is in: the window behind the dialog is the focus window.
+  callResult("qt.ui.sendKeys",
+             QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(m_testWindow)},
+                         {"sequence", "Shift"},
+                         {"route", "windowSystem"}});
+  QCOMPARE(QGuiApplication::focusWindow(), m_testWindow->windowHandle());
+
+  callResult("qt.ui.sendKeys", QJsonObject{{"sequence", "Escape"}, {"route", "windowSystem"}});
+  QTRY_VERIFY(!dialog.isVisible());
 }
 
 void TestNativeModeApi::testUiSendKeysWindowSystemTextWithModifiersRunsTheShortcutMap() {

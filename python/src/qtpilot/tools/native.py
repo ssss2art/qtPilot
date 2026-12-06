@@ -727,6 +727,10 @@ def register_native_tools(mcp: FastMCP) -> None:
         application's shortcut map, then the focus object. Use it to check
         shortcut routing: there a key is handled once, by a shortcut or else
         by the focus object, where "direct" always reaches the target.
+        The target's window becomes the application's focus window first, so
+        the key works in an app the system has not brought to the front. With
+        no objectId the key goes to a modal dialog when one is open, else to
+        the focus window: name a window to send it to another.
 
         For QGraphicsObject scene items, pass viewObjectId when the scene has
         more than one rendering view.
