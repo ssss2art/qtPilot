@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <expected>
+#include "core/compat_expected.h"
 
 #include <QString>
 #include <QStringList>
@@ -38,6 +38,6 @@ struct LaunchResult {
 ///
 /// @param options Launch configuration including target path, probe path, and flags.
 /// @return LaunchResult on success, or an error description on failure.
-std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options);
+qtPilot::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options);
 
 }  // namespace qtPilot

@@ -52,12 +52,14 @@ set_target_properties(qtPilot_launcher PROPERTIES
     DEBUG_POSTFIX "d"
 )
 
-# Include the launcher source directory for injector.h, plus the probe's
-# generated header dir for core/version.h. configure_file() writes that at
-# configure time, so it exists regardless of target build order, and the header
-# is constexpr-only -- no link dependency on the probe is implied.
+# Include the launcher source directory for injector.h, the probe's source dir
+# for the header-only core/compat_expected.h, and the probe's generated header
+# dir for core/version.h. configure_file() writes that at configure time, so it
+# exists regardless of target build order. Both headers are header-only -- no
+# link dependency on the probe is implied.
 target_include_directories(qtPilot_launcher PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/src/probe
     ${CMAKE_BINARY_DIR}/src/probe
 )
 

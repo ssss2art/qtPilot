@@ -54,7 +54,7 @@ std::wstring buildCommandLine(const QString& executable, const QStringList& args
 
 namespace qtPilot {
 
-std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options) {
+qtPilot::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options) {
   // 1. Set up environment for the target process
   // Pass port to probe via QTPILOT_PORT environment variable
 
@@ -105,7 +105,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
     if (!options.quiet) {
       printWindowsError("CreateProcessW failed", GetLastError());
     }
-    return std::unexpected(QStringLiteral("Failed to launch target with probe"));
+    return qtPilot::unexpected(QStringLiteral("Failed to launch target with probe"));
   }
 
   // RAII guards for handles
@@ -155,7 +155,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
         }
       }
       TerminateProcess(processHandle.get(), 1);
-      return std::unexpected(QStringLiteral("Failed to launch target with probe"));
+      return qtPilot::unexpected(QStringLiteral("Failed to launch target with probe"));
     }
   }
 
@@ -163,7 +163,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
   if (!qtPilot::injectProbeDll(processHandle.get(), pi.dwProcessId, dllPath.c_str(),
                                options.quiet)) {
     TerminateProcess(processHandle.get(), 1);
-    return std::unexpected(QStringLiteral("Failed to launch target with probe"));
+    return qtPilot::unexpected(QStringLiteral("Failed to launch target with probe"));
   }
 
   // 6. Resume the main thread
@@ -173,7 +173,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
       printWindowsError("ResumeThread failed", GetLastError());
     }
     TerminateProcess(processHandle.get(), 1);
-    return std::unexpected(QStringLiteral("Failed to launch target with probe"));
+    return qtPilot::unexpected(QStringLiteral("Failed to launch target with probe"));
   }
 
   if (!options.quiet) {
@@ -190,7 +190,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
       if (!options.quiet) {
         printWindowsError("WaitForSingleObject failed", GetLastError());
       }
-      return std::unexpected(QStringLiteral("Failed to wait for target process"));
+      return qtPilot::unexpected(QStringLiteral("Failed to wait for target process"));
     }
 
     DWORD processExitCode = 0;
@@ -198,7 +198,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
       if (!options.quiet) {
         printWindowsError("GetExitCodeProcess failed", GetLastError());
       }
-      return std::unexpected(QStringLiteral("Failed to read target exit code"));
+      return qtPilot::unexpected(QStringLiteral("Failed to read target exit code"));
     }
 
     if (!options.quiet) {
