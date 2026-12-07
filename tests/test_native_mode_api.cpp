@@ -249,6 +249,7 @@ class TestNativeModeApi : public QObject {
   void testUiSendKeysWindowSystemRefusesANonVisualObject();
   void testUiSendKeysWindowSystemRefusesAWidgetThatWasNeverShown();
   void testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWindow();
+  void testUiSendKeysWindowSystemStopsWhenTheTextDestroysItsWindow();
   void testUiSendKeysDirectRouteByNameIsTheDefault();
   void testApiUiSendKeysTextDestroysWidgetBeforeSequence();
 
@@ -1444,6 +1445,25 @@ void TestNativeModeApi::testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWin
                                     {"route", "windowSystem"}});
   QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
   QEXPECT_THAT(window.isNull(), IsTrue());
+  delete window;
+}
+
+void TestNativeModeApi::testUiSendKeysWindowSystemStopsWhenTheTextDestroysItsWindow() {
+  // The text's key closes the window (deleteLater, run by the text's event processing), so the
+  // sequence must not be delivered to it afterwards.
+  QPointer<QWindow> window = new ClosesOnKeyWindow();
+  window->setObjectName(QStringLiteral("closesOnText"));
+  window->show();
+
+  QJsonValue result = callResult(
+      "qt.ui.sendKeys", QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(window)},
+                                    {"text", "x"},
+                                    {"sequence", "Escape"},
+                                    {"route", "windowSystem"}});
+  QEXPECT_THAT(window.isNull(), IsTrue());
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(result.toObject(), HasJsonField("targetDestroyed", Eq(true)));
+  QEXPECT_THAT(result.toObject(), HasJsonField("destroyedDuring", QStrEq("sendText")));
   delete window;
 }
 

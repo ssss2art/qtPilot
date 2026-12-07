@@ -979,14 +979,26 @@ QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
         QStringLiteral("No window to deliver keys to for %1 (not shown?)").arg(objectId),
         QJsonObject{{QStringLiteral("objectId"), objectId}});
   }
+  // The text can close its window (Return or Escape on a dialog): the sequence must not follow.
+  const QPointer<QWindow> guard(window);
+  QJsonObject reply{{QStringLiteral("ok"), true},
+                    {QStringLiteral("route"), QStringLiteral("windowSystem")}};
+  const auto destroyedDuring = [&reply](const char* step) {
+    reply[QStringLiteral("targetDestroyed")] = true;
+    reply[QStringLiteral("destroyedDuring")] = QString::fromLatin1(step);
+    return reply;
+  };
   if (!text.isEmpty()) {
-    InputSimulator::sendTextThroughWindowSystem(window, text, modifiers);
+    InputSimulator::sendTextThroughWindowSystem(guard, text, modifiers);
+    if (!guard)
+      return destroyedDuring("sendText");
   }
   if (!sequence.isEmpty()) {
-    InputSimulator::sendKeySequenceThroughWindowSystem(window, sequence);
+    InputSimulator::sendKeySequenceThroughWindowSystem(guard, sequence);
+    if (!guard)
+      return destroyedDuring("sendKeySequence");
   }
-  return QJsonObject{{QStringLiteral("ok"), true},
-                     {QStringLiteral("route"), QStringLiteral("windowSystem")}};
+  return reply;
 }
 
 /// Where a keyboard's key would go with nothing named: the focus window, else the active modal
