@@ -247,6 +247,11 @@ else()
     endif()
 endif()
 
+if(TARGET Qt${QT_VERSION_MAJOR}::GuiPrivate)
+    target_link_libraries(qtPilot_probe PRIVATE Qt${QT_VERSION_MAJOR}::GuiPrivate)
+    target_compile_definitions(qtPilot_probe PRIVATE QTPILOT_HAS_GUI_PRIVATE)
+endif()
+
 # Windows: link shared injection utilities and Detours for child-process hooking
 if(WIN32)
     target_link_libraries(qtPilot_probe PRIVATE qtPilot_shared detours)
