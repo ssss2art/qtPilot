@@ -27,10 +27,10 @@ constexpr std::string_view kLanValues[] = {"any", "all", "lan", "0.0.0.0", "*"};
 
 }  // namespace
 
-std::expected<NetworkExposure, QString> parseExposure(const QString& rawValue) {
+qtPilot::expected<NetworkExposure, QString> parseExposure(const QString& rawValue) {
   const QString trimmed = rawValue.trimmed();
   if (trimmed.isEmpty()) {
-    return std::unexpected(QStringLiteral("Empty exposure string"));
+    return qtPilot::unexpected(QStringLiteral("Empty exposure string"));
   }
   const std::string lower = trimmed.toLower().toStdString();
 
@@ -41,7 +41,7 @@ std::expected<NetworkExposure, QString> parseExposure(const QString& rawValue) {
     return NetworkExposure::Lan;
   }
 
-  return std::unexpected(
+  return qtPilot::unexpected(
       QStringLiteral("Unrecognised exposure value: '%1'. Use 'any' or 'loopback'.").arg(rawValue));
 }
 
@@ -52,7 +52,7 @@ NetworkExposure configuredExposure() {
   }
 
   return parseExposure(QString::fromUtf8(raw))
-      .or_else([&](const QString&) -> std::expected<NetworkExposure, QString> {
+      .or_else([&](const QString&) -> qtPilot::expected<NetworkExposure, QString> {
         if (!g_warnedInvalid) {
           g_warnedInvalid = true;
           fprintf(stderr,

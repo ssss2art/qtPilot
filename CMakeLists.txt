@@ -10,8 +10,14 @@ project(qtPilot
     LANGUAGES CXX
 )
 
-# Require C++23
-set(CMAKE_CXX_STANDARD 23)
+# Require C++23, except on GCC 10 (Debian 11, the oldest Linux target), which has
+# no C++23 mode. The probe's only C++23 library dependency there, <expected>, is
+# provided by src/probe/core/compat_expected.h.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11)
+    set(CMAKE_CXX_STANDARD 20)
+else()
+    set(CMAKE_CXX_STANDARD 23)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 

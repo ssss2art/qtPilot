@@ -53,18 +53,18 @@ JsonRpcException makeModifierError(const QJsonValue& offending, const QString& m
 
 /// Fold one name onto the accumulating flags, returning an unexpected JsonRpcException if
 /// unrecognised.
-std::expected<void, JsonRpcException> applyNameExpected(const QString& rawName,
-                                                        Qt::KeyboardModifiers& flags,
-                                                        const QJsonValue& offending,
-                                                        const QString& methodName) {
+qtPilot::expected<void, JsonRpcException> applyNameExpected(const QString& rawName,
+                                                            Qt::KeyboardModifiers& flags,
+                                                            const QJsonValue& offending,
+                                                            const QString& methodName) {
   const QString name = rawName.trimmed().toLower();
   if (name.isEmpty()) {
-    return std::unexpected(makeModifierError(
+    return qtPilot::unexpected(makeModifierError(
         offending, methodName, QStringLiteral("Parameter 'modifiers' has an empty modifier name")));
   }
   const auto it = modifierNames().constFind(name);
   if (it == modifierNames().constEnd()) {
-    return std::unexpected(makeModifierError(
+    return qtPilot::unexpected(makeModifierError(
         offending, methodName,
         QStringLiteral("Parameter 'modifiers' names an unknown modifier: '%1'").arg(rawName)));
   }
@@ -74,7 +74,7 @@ std::expected<void, JsonRpcException> applyNameExpected(const QString& rawName,
 
 }  // namespace
 
-std::expected<Qt::KeyboardModifiers, JsonRpcException> ModifierParser::parseExpected(
+qtPilot::expected<Qt::KeyboardModifiers, JsonRpcException> ModifierParser::parseExpected(
     const QJsonValue& value, const QString& methodName) {
   if (value.isUndefined() || value.isNull()) {
     return Qt::NoModifier;
@@ -91,7 +91,7 @@ std::expected<Qt::KeyboardModifiers, JsonRpcException> ModifierParser::parseExpe
     for (const QString& part : parts) {
       auto res = applyNameExpected(part, flags, value, methodName);
       if (!res) {
-        return std::unexpected(res.error());
+        return qtPilot::unexpected(res.error());
       }
     }
     return flags;
@@ -101,19 +101,19 @@ std::expected<Qt::KeyboardModifiers, JsonRpcException> ModifierParser::parseExpe
     const QJsonArray names = value.toArray();
     for (const auto& entry : names) {
       if (!entry.isString()) {
-        return std::unexpected(makeModifierError(
+        return qtPilot::unexpected(makeModifierError(
             value, methodName,
             QStringLiteral("Parameter 'modifiers' array must hold only strings")));
       }
       auto res = applyNameExpected(entry.toString(), flags, value, methodName);
       if (!res) {
-        return std::unexpected(res.error());
+        return qtPilot::unexpected(res.error());
       }
     }
     return flags;
   }
 
-  return std::unexpected(makeModifierError(
+  return qtPilot::unexpected(makeModifierError(
       value, methodName,
       QStringLiteral("Parameter 'modifiers' must be a string or an array of strings")));
 }

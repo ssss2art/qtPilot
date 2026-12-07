@@ -55,7 +55,7 @@ void warnIfSipProtected(const QString& targetPath, bool quiet) {
 
 namespace qtPilot {
 
-std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options) {
+qtPilot::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& options) {
   // Warn about SIP restrictions
   warnIfSipProtected(options.targetExecutable, options.quiet);
 
@@ -75,7 +75,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
     if (!options.quiet) {
       perror("[injector] fork failed");
     }
-    return std::unexpected(QStringLiteral("Failed to launch target with probe"));
+    return qtPilot::unexpected(QStringLiteral("Failed to launch target with probe"));
   }
 
   if (pid == 0) {
@@ -135,7 +135,7 @@ std::expected<LaunchResult, QString> launchWithProbe(const LaunchOptions& option
 
     const int status = waitForChildForwardingSignals(pid, options.quiet);
     if (status < 0) {
-      return std::unexpected(QStringLiteral("Failed to wait for target process"));
+      return qtPilot::unexpected(QStringLiteral("Failed to wait for target process"));
     }
     exitCode = exitCodeFromWaitStatus(status);
   }

@@ -3,9 +3,8 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
-
-#include <expected>
 
 #include <QHash>
 #include <QString>
@@ -45,7 +44,7 @@ class QTPILOT_EXPORT KeyNameMapper {
   /// @brief Monadically resolve a single key name to Qt::Key.
   /// @param name Key name (case-insensitive).
   /// @return Qt::Key value on success, or error string on failure.
-  static std::expected<Qt::Key, QString> resolveExpected(const QString& name);
+  static qtPilot::expected<Qt::Key, QString> resolveExpected(const QString& name);
 
   /// @brief Parse a key combination string into key + modifiers.
   /// @param combo Combo string like "ctrl+shift+s", "meta+Plus", "Return"
@@ -55,7 +54,7 @@ class QTPILOT_EXPORT KeyNameMapper {
   /// @brief Monadically parse a key combination string into KeyCombo.
   /// @param combo Combo string like "ctrl+shift+s", "Return".
   /// @return KeyCombo on success, or error string on failure.
-  static std::expected<KeyCombo, QString> parseKeyComboExpected(const QString& combo);
+  static qtPilot::expected<KeyCombo, QString> parseKeyComboExpected(const QString& combo);
 
  private:
   /// @brief Get the static key name -> Qt::Key lookup table.

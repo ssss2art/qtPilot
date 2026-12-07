@@ -25,15 +25,16 @@ namespace {
 /// Anything else - a number, a bool, an unregistered id - is a caller mistake,
 /// and the alternative to rejecting it is handing the host application a
 /// fabricated address to dereference.
-std::expected<QObject*, MethodError> tryResolvePointerArgument(const QJsonValue& value, int typeId,
-                                                               const QString& methodName,
-                                                               int argIndex) {
+qtPilot::expected<QObject*, MethodError> tryResolvePointerArgument(const QJsonValue& value,
+                                                                   int typeId,
+                                                                   const QString& methodName,
+                                                                   int argIndex) {
   if (value.isNull() || value.isUndefined()) {
     return nullptr;
   }
 
   if (!value.isString()) {
-    return std::unexpected(MethodError{
+    return qtPilot::unexpected(MethodError{
         MethodErrorKind::InvalidArgument, methodName,
         QStringLiteral("Argument %1 of '%2' is a pointer parameter, which takes an object id "
                        "string or null")
@@ -50,10 +51,10 @@ std::expected<QObject*, MethodError> tryResolvePointerArgument(const QJsonValue&
                 .arg(argIndex)
                 .arg(methodName, err.id)};
       })
-      .and_then([&](QObject* resolved) -> std::expected<QObject*, MethodError> {
+      .and_then([&](QObject* resolved) -> qtPilot::expected<QObject*, MethodError> {
         const QMetaObject* required = qtPilot::compat::metaObjectForType(typeId);
         if (required && !resolved->metaObject()->inherits(required)) {
-          return std::unexpected(MethodError{
+          return qtPilot::unexpected(MethodError{
               MethodErrorKind::InvalidArgument, methodName,
               QStringLiteral("Argument %1 of '%2' resolved to a %3, which is not a %4")
                   .arg(argIndex)
@@ -300,11 +301,11 @@ QJsonArray MetaInspector::extractParameterNames(const QMetaMethod& method) {
   return names;
 }
 
-std::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(QObject* obj,
-                                                                            const QString& name) {
+qtPilot::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(
+    QObject* obj, const QString& name) {
   if (!obj) {
-    return std::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
-                                         QStringLiteral("Cannot get property on null object")});
+    return qtPilot::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
+                                             QStringLiteral("Cannot get property on null object")});
   }
 
   const QMetaObject* meta = obj->metaObject();
@@ -316,14 +317,15 @@ std::expected<QJsonValue, PropertyError> MetaInspector::getPropertyExpected(QObj
     if (value.isValid()) {
       return variantToJson(value);
     }
-    return std::unexpected(PropertyError{PropertyErrorKind::NotFound, name,
-                                         QStringLiteral("Property not found: %1").arg(name)});
+    return qtPilot::unexpected(PropertyError{PropertyErrorKind::NotFound, name,
+                                             QStringLiteral("Property not found: %1").arg(name)});
   }
 
   QMetaProperty prop = meta->property(propIndex);
   if (!prop.isReadable()) {
-    return std::unexpected(PropertyError{PropertyErrorKind::NotReadable, name,
-                                         QStringLiteral("Property not readable: %1").arg(name)});
+    return qtPilot::unexpected(
+        PropertyError{PropertyErrorKind::NotReadable, name,
+                      QStringLiteral("Property not readable: %1").arg(name)});
   }
 
   return variantToJson(prop.read(obj));
@@ -337,12 +339,12 @@ QJsonValue MetaInspector::getProperty(QObject* obj, const QString& name) {
   return *res;
 }
 
-std::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObject* obj,
-                                                                      const QString& name,
-                                                                      const QJsonValue& value) {
+qtPilot::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObject* obj,
+                                                                          const QString& name,
+                                                                          const QJsonValue& value) {
   if (!obj) {
-    return std::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
-                                         QStringLiteral("Cannot set property on null object")});
+    return qtPilot::unexpected(PropertyError{PropertyErrorKind::NullObject, name,
+                                             QStringLiteral("Cannot set property on null object")});
   }
 
   const QMetaObject* meta = obj->metaObject();
@@ -355,16 +357,17 @@ std::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObject* o
     QByteArray nameBytes = name.toLatin1();
     obj->setProperty(nameBytes.constData(), var);
     if (!obj->property(nameBytes.constData()).isValid()) {
-      return std::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                           QStringLiteral("Property set failed: %1").arg(name)});
+      return qtPilot::unexpected(
+          PropertyError{PropertyErrorKind::TypeMismatch, name,
+                        QStringLiteral("Property set failed: %1").arg(name)});
     }
     return {};
   }
 
   QMetaProperty prop = meta->property(propIndex);
   if (!prop.isWritable()) {
-    return std::unexpected(PropertyError{PropertyErrorKind::ReadOnly, name,
-                                         QStringLiteral("Property is read-only: %1").arg(name)});
+    return qtPilot::unexpected(PropertyError{
+        PropertyErrorKind::ReadOnly, name, QStringLiteral("Property is read-only: %1").arg(name)});
   }
 
   // Convert JSON to appropriate type
@@ -372,14 +375,15 @@ std::expected<void, PropertyError> MetaInspector::setPropertyExpected(QObject* o
 
   // Attempt type conversion if needed
   if (var.userType() != prop.userType() && !qtPilot::compat::variantConvert(var, prop.userType())) {
-    return std::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                         QStringLiteral("Cannot convert value to type: %1")
-                                             .arg(QString::fromLatin1(prop.typeName()))});
+    return qtPilot::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
+                                             QStringLiteral("Cannot convert value to type: %1")
+                                                 .arg(QString::fromLatin1(prop.typeName()))});
   }
 
   if (!prop.write(obj, var)) {
-    return std::unexpected(PropertyError{PropertyErrorKind::TypeMismatch, name,
-                                         QStringLiteral("Failed to write property: %1").arg(name)});
+    return qtPilot::unexpected(
+        PropertyError{PropertyErrorKind::TypeMismatch, name,
+                      QStringLiteral("Failed to write property: %1").arg(name)});
   }
 
   return {};
@@ -393,15 +397,15 @@ bool MetaInspector::setProperty(QObject* obj, const QString& name, const QJsonVa
   return true;
 }
 
-std::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocation(
+qtPilot::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocation(
     QObject* obj, const QString& methodName, const QJsonArray& args) {
   if (!obj) {
-    return std::unexpected(MethodError{MethodErrorKind::NullObject, methodName,
-                                       QStringLiteral("Cannot invoke method on null object")});
+    return qtPilot::unexpected(MethodError{MethodErrorKind::NullObject, methodName,
+                                           QStringLiteral("Cannot invoke method on null object")});
   }
 
   if (args.size() > 10) {
-    return std::unexpected(
+    return qtPilot::unexpected(
         MethodError{MethodErrorKind::TooManyArguments, methodName,
                     QStringLiteral("Too many arguments (max 10): %1").arg(methodName)});
   }
@@ -424,7 +428,7 @@ std::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocation(
   }
 
   if (!foundMethod.isValid()) {
-    return std::unexpected(MethodError{
+    return qtPilot::unexpected(MethodError{
         MethodErrorKind::NotFound, methodName,
         QStringLiteral("Method not found or wrong argument count: %1").arg(methodName)});
   }
@@ -441,7 +445,7 @@ std::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocation(
     if (qtPilot::compat::isQObjectPointerType(paramType)) {
       auto ptrRes = tryResolvePointerArgument(args[i], paramType, methodName, i);
       if (!ptrRes) {
-        return std::unexpected(ptrRes.error());
+        return qtPilot::unexpected(ptrRes.error());
       }
       QObject* target = *ptrRes;
       if (target) {
@@ -456,10 +460,10 @@ std::expected<PreparedInvocation, MethodError> MetaInspector::prepareInvocation(
   return prepared;
 }
 
-std::expected<QJsonValue, MethodError> PreparedInvocation::invoke(QObject* obj) const {
+qtPilot::expected<QJsonValue, MethodError> PreparedInvocation::invoke(QObject* obj) const {
   for (const QPointer<QObject>& argument : m_objectArguments) {
     if (argument.isNull()) {
-      return std::unexpected(MethodError{
+      return qtPilot::unexpected(MethodError{
           MethodErrorKind::InvalidArgument, m_methodName,
           QStringLiteral("An object argument was destroyed before %1 ran").arg(m_methodName)});
     }
@@ -486,7 +490,7 @@ std::expected<QJsonValue, MethodError> PreparedInvocation::invoke(QObject* obj) 
                             genericArgs[6], genericArgs[7], genericArgs[8], genericArgs[9]);
 
   if (!ok) {
-    return std::unexpected(
+    return qtPilot::unexpected(
         MethodError{MethodErrorKind::InvocationFailed, m_methodName,
                     QStringLiteral("Method invocation failed: %1").arg(m_methodName)});
   }
@@ -498,7 +502,7 @@ std::expected<QJsonValue, MethodError> PreparedInvocation::invoke(QObject* obj) 
   return variantToJson(returnValue);
 }
 
-std::expected<QJsonValue, MethodError> MetaInspector::invokeMethodExpected(
+qtPilot::expected<QJsonValue, MethodError> MetaInspector::invokeMethodExpected(
     QObject* obj, const QString& methodName, const QJsonArray& args) {
   return prepareInvocation(obj, methodName, args)
       .and_then([obj](const PreparedInvocation& prepared) { return prepared.invoke(obj); });

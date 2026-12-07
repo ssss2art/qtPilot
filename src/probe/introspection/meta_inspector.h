@@ -3,9 +3,9 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
 
-#include <expected>
 #include <stdexcept>
 
 #include <QByteArray>
@@ -57,7 +57,7 @@ class QTPILOT_EXPORT PreparedInvocation {
   /// @brief Call the method on @p obj, which must be the object it was prepared for.
   /// @return Return value as JSON (null for void methods), or InvalidArgument if an
   ///         object argument has been destroyed since preparation.
-  std::expected<QJsonValue, MethodError> invoke(QObject* obj) const;
+  qtPilot::expected<QJsonValue, MethodError> invoke(QObject* obj) const;
 
  private:
   friend class MetaInspector;
@@ -157,12 +157,12 @@ class QTPILOT_EXPORT MetaInspector {
   /// @throws std::runtime_error if property not found or not readable.
   static QJsonValue getProperty(QObject* obj, const QString& name);
 
-  /// @brief Get a single property value via C++23 std::expected.
+  /// @brief Get a single property value via C++23 qtPilot::expected.
   /// @param obj Target object.
   /// @param name Property name.
   /// @return QJsonValue on success, or PropertyError on failure.
-  static std::expected<QJsonValue, PropertyError> getPropertyExpected(QObject* obj,
-                                                                      const QString& name);
+  static qtPilot::expected<QJsonValue, PropertyError> getPropertyExpected(QObject* obj,
+                                                                          const QString& name);
 
   /// @brief Set a property value (OBJ-07).
   ///
@@ -176,13 +176,14 @@ class QTPILOT_EXPORT MetaInspector {
   /// @throws std::runtime_error if property not found or read-only.
   static bool setProperty(QObject* obj, const QString& name, const QJsonValue& value);
 
-  /// @brief Set a property value via C++23 std::expected.
+  /// @brief Set a property value via C++23 qtPilot::expected.
   /// @param obj Target object.
   /// @param name Property name.
   /// @param value New value as JSON.
   /// @return void on success, or PropertyError on failure.
-  static std::expected<void, PropertyError> setPropertyExpected(QObject* obj, const QString& name,
-                                                                const QJsonValue& value);
+  static qtPilot::expected<void, PropertyError> setPropertyExpected(QObject* obj,
+                                                                    const QString& name,
+                                                                    const QJsonValue& value);
 
   /// @brief Invoke a method on an object (OBJ-09).
   ///
@@ -197,12 +198,12 @@ class QTPILOT_EXPORT MetaInspector {
   static QJsonValue invokeMethod(QObject* obj, const QString& methodName,
                                  const QJsonArray& args = QJsonArray());
 
-  /// @brief Invoke a method on an object via C++23 std::expected.
+  /// @brief Invoke a method on an object via C++23 qtPilot::expected.
   /// @param obj Target object.
   /// @param methodName Method name (without signature/parameters).
   /// @param args Arguments as JSON array (max 10).
   /// @return Return value as JSON (null for void methods) or MethodError on failure.
-  static std::expected<QJsonValue, MethodError> invokeMethodExpected(
+  static qtPilot::expected<QJsonValue, MethodError> invokeMethodExpected(
       QObject* obj, const QString& methodName, const QJsonArray& args = QJsonArray());
 
   /// @brief Find a method and convert its arguments without calling it.
@@ -210,7 +211,7 @@ class QTPILOT_EXPORT MetaInspector {
   /// @param methodName Method name (without signature/parameters).
   /// @param args Arguments as JSON array (max 10).
   /// @return The prepared call, or the MethodError invoking it would have produced.
-  static std::expected<PreparedInvocation, MethodError> prepareInvocation(
+  static qtPilot::expected<PreparedInvocation, MethodError> prepareInvocation(
       QObject* obj, const QString& methodName, const QJsonArray& args = QJsonArray());
 
  private:

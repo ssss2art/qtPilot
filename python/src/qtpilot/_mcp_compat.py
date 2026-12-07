@@ -377,16 +377,6 @@ def describe() -> dict[str, Any]:
     }
 
 
-def create_image_content(data: str, mime_type: str = "image/png") -> Any:
-    """Create an MCP ImageContent instance compatible with both MCP SDK v1 and v2."""
-    import mcp.types as types
-
-    try:
-        return types.ImageContent(type="image", data=data, mime_type=mime_type)
-    except Exception:
-        return types.ImageContent(type="image", data=data, mimeType=mime_type)
-
-
 def get_image_mime_type(content: Any) -> str:
     """Read mime type from ImageContent without triggering FastMCP 4 deprecation warnings."""
     dump = getattr(content, "model_dump", None)

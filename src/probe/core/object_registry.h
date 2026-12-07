@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/glob_pattern.h"
 #include "probe.h"  // For QTPILOT_EXPORT
 
 #include <atomic>
-#include <expected>
 #include <mutex>
 
 #include <QHash>
@@ -89,8 +89,8 @@ class QTPILOT_EXPORT ObjectRegistry : public QObject {
   /// @param name The objectName to search for.
   /// @param root Optional root object to search within (nullptr = all objects).
   /// @return The first matching object, or error description.
-  std::expected<QObject*, QString> findByObjectNameExpected(const QString& name,
-                                                            QObject* root = nullptr);
+  qtPilot::expected<QObject*, QString> findByObjectNameExpected(const QString& name,
+                                                                QObject* root = nullptr);
 
   /// @brief Find all objects of a given class name.
   /// @param className The class name to search for (e.g., "QPushButton").
@@ -150,7 +150,7 @@ class QTPILOT_EXPORT ObjectRegistry : public QObject {
   /// @brief Monadic lookup of an object by its hierarchical ID.
   /// @param id The hierarchical ID.
   /// @return The object, or error description.
-  std::expected<QObject*, QString> findByIdExpected(const QString& id);
+  qtPilot::expected<QObject*, QString> findByIdExpected(const QString& id);
 
   /// @brief Scan and register all existing objects in a tree.
   ///

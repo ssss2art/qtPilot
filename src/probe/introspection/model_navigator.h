@@ -3,9 +3,8 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
-
-#include <expected>
 
 #include <QAbstractItemModel>
 #include <QJsonArray>
@@ -75,7 +74,7 @@ class QTPILOT_EXPORT ModelNavigator {
   /// @brief Monadically resolve a QObject to its underlying QAbstractItemModel.
   /// @param obj The object to resolve (model or view).
   /// @return The resolved model, or error string if resolution fails.
-  static std::expected<QAbstractItemModel*, QString> resolveModelExpected(QObject* obj);
+  static qtPilot::expected<QAbstractItemModel*, QString> resolveModelExpected(QObject* obj);
 
   /// @brief Resolve a role name string to its integer role ID.
   ///
@@ -91,8 +90,8 @@ class QTPILOT_EXPORT ModelNavigator {
   /// @param model The model for custom role lookup.
   /// @param roleName The role name to resolve (e.g., "display", "edit").
   /// @return The role ID, or error string if not found.
-  static std::expected<int, QString> resolveRoleNameExpected(QAbstractItemModel* model,
-                                                             const QString& roleName);
+  static qtPilot::expected<int, QString> resolveRoleNameExpected(QAbstractItemModel* model,
+                                                                 const QString& roleName);
 
   /// @brief Get all role names for a model as JSON.
   ///
@@ -126,11 +125,11 @@ class QTPILOT_EXPORT ModelNavigator {
   static QModelIndex pathToIndex(QAbstractItemModel* model, const QList<int>& path,
                                  int* outFailedSegment = nullptr);
 
-  /// @brief Monadic variant of pathToIndex returning std::expected.
+  /// @brief Monadic variant of pathToIndex returning qtPilot::expected.
   /// Returns target QModelIndex (invalid index for empty path = root), or the
   /// 0-based index of the first failing segment on failure.
-  static std::expected<QModelIndex, int> pathToIndexExpected(QAbstractItemModel* model,
-                                                             const QList<int>& path);
+  static qtPilot::expected<QModelIndex, int> pathToIndexExpected(QAbstractItemModel* model,
+                                                                 const QList<int>& path);
 
   /// @brief Walk a text path, matching each segment against cell display text.
   ///
@@ -144,12 +143,12 @@ class QTPILOT_EXPORT ModelNavigator {
   static QModelIndex textPathToIndex(QAbstractItemModel* model, const QStringList& itemPath,
                                      int matchColumn, int* outFailedSegment = nullptr);
 
-  /// @brief Monadic variant of textPathToIndex returning std::expected.
+  /// @brief Monadic variant of textPathToIndex returning qtPilot::expected.
   /// Returns target QModelIndex, or the 0-based index of the first failing segment on failure.
-  static std::expected<QModelIndex, int> textPathToIndexExpected(QAbstractItemModel* model,
-                                                                 const QStringList& itemPath,
-                                                                 int role = Qt::DisplayRole,
-                                                                 int matchColumn = 0);
+  static qtPilot::expected<QModelIndex, int> textPathToIndexExpected(QAbstractItemModel* model,
+                                                                     const QStringList& itemPath,
+                                                                     int role = Qt::DisplayRole,
+                                                                     int matchColumn = 0);
 
   /// @brief Convert a QModelIndex to a {path, cells, hasChildren} JSON row.
   ///
@@ -181,9 +180,9 @@ class QTPILOT_EXPORT ModelNavigator {
   /// @param outError Optional error message on failure.
   static bool compileFindOptions(FindOptions& opts, QString* outError = nullptr);
 
-  /// @brief Monadic variant of compileFindOptions returning std::expected.
+  /// @brief Monadic variant of compileFindOptions returning qtPilot::expected.
   /// Returns void on success, or an error string on invalid regex pattern.
-  static std::expected<void, QString> compileFindOptionsExpected(FindOptions& opts);
+  static qtPilot::expected<void, QString> compileFindOptionsExpected(FindOptions& opts);
 
   /// @brief Depth-first search of `parent`'s subtree for rows whose cell at
   /// `opts.column` matches `opts.value` under `opts.role` using `opts.match`.

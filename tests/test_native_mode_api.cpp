@@ -251,7 +251,9 @@ class TestNativeModeApi : public QObject {
   void testUiSendKeysWindowSystemRefusesANonVisualObject();
   void testUiSendKeysWindowSystemRefusesAWidgetThatWasNeverShown();
   void testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWindow();
+  void testUiSendKeysWindowSystemStopsWhenTheTextDestroysItsWindow();
   void testUiSendKeysDirectRouteByNameIsTheDefault();
+  void testApiUiSendKeysTextDestroysWidgetBeforeSequence();
 
   // Name map (qt.names.*)
   void testNamesRegisterAndList();
@@ -1490,6 +1492,25 @@ void TestNativeModeApi::testUiSendKeysWindowSystemSurvivesAKeyThatDestroysItsWin
   delete window;
 }
 
+void TestNativeModeApi::testUiSendKeysWindowSystemStopsWhenTheTextDestroysItsWindow() {
+  // The text's key closes the window (deleteLater, run by the text's event processing), so the
+  // sequence must not be delivered to it afterwards.
+  QPointer<QWindow> window = new ClosesOnKeyWindow();
+  window->setObjectName(QStringLiteral("closesOnText"));
+  window->show();
+
+  QJsonValue result = callResult(
+      "qt.ui.sendKeys", QJsonObject{{"objectId", ObjectRegistry::instance()->objectId(window)},
+                                    {"text", "x"},
+                                    {"sequence", "Escape"},
+                                    {"route", "windowSystem"}});
+  QEXPECT_THAT(window.isNull(), IsTrue());
+  QEXPECT_THAT(result.toObject(), HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(result.toObject(), HasJsonField("targetDestroyed", Eq(true)));
+  QEXPECT_THAT(result.toObject(), HasJsonField("destroyedDuring", QStrEq("sendText")));
+  delete window;
+}
+
 void TestNativeModeApi::testUiSendKeysDirectRouteByNameIsTheDefault() {
   m_testLineEdit->clear();
   QJsonValue result =
@@ -1510,6 +1531,30 @@ void TestNativeModeApi::testUiSendKeysRefusesAnUnknownRoute() {
                   {"sequence", "Delete"},
                   {"route", "keyboard"}});
   QEXPECT_THAT(error, HasJsonField("code", Eq(static_cast<int>(JsonRpcError::kInvalidParams))));
+}
+
+void TestNativeModeApi::testApiUiSendKeysTextDestroysWidgetBeforeSequence() {
+  // An in-place editor that commits on Return and disposes of itself, queued,
+  // so the teardown runs in the event processing after the text is typed.
+  auto* editor = new QLineEdit();
+  editor->show();
+  QApplication::processEvents();
+  ObjectRegistry::instance()->scanExistingObjects(editor);
+  const QPointer<QLineEdit> safeEditor(editor);
+  connect(
+      editor, &QLineEdit::returnPressed, this, [safeEditor]() { delete safeEditor.data(); },
+      Qt::QueuedConnection);
+  const QString objectId = ObjectRegistry::instance()->objectId(editor);
+
+  const QJsonObject result =
+      callResult("qt.ui.sendKeys",
+                 QJsonObject{{"objectId", objectId}, {"text", "x\n"}, {"sequence", "Ctrl+A"}})
+          .toObject();
+
+  QEXPECT_THAT(safeEditor.isNull(), IsTrue());
+  QEXPECT_THAT(result, HasJsonField("ok", Eq(true)));
+  QEXPECT_THAT(result, HasJsonField("targetDestroyed", Eq(true)));
+  QEXPECT_THAT(result, HasJsonField("destroyedDuring", QStrEq("sendText")));
 }
 
 // ========================================================================
@@ -1639,11 +1684,11 @@ void TestNativeModeApi::testResolveExpectedMonadic() {
 
   // 2. Monadic chaining via .and_then()
   auto widgetRes =
-      res.and_then([](QObject* obj) -> std::expected<QWidget*, ObjectResolver::ResolveError> {
+      res.and_then([](QObject* obj) -> qtPilot::expected<QWidget*, ObjectResolver::ResolveError> {
         if (auto* w = qobject_cast<QWidget*>(obj)) {
           return w;
         }
-        return std::unexpected(ObjectResolver::ResolveError{
+        return qtPilot::unexpected(ObjectResolver::ResolveError{
             ObjectResolver::ResolveErrorKind::NotFound, QString(), "Not a widget"});
       });
   QVERIFY(widgetRes.has_value());

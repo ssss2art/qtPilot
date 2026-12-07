@@ -347,10 +347,10 @@ void ObjectRegistry::unregisterObject(QObject* obj) {
   }
 }
 
-std::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(const QString& name,
-                                                                          QObject* root) {
+qtPilot::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(const QString& name,
+                                                                              QObject* root) {
   if (name.isEmpty()) {
-    return std::unexpected(QStringLiteral("Object name is empty"));
+    return qtPilot::unexpected(QStringLiteral("Object name is empty"));
   }
 
   std::unique_lock<std::recursive_mutex> lock(m_mutex);
@@ -363,8 +363,8 @@ std::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(const 
     if (found) {
       return found;
     }
-    return std::unexpected(QStringLiteral("Object with name '%1' not found under root '%2'")
-                               .arg(name, root->objectName()));
+    return qtPilot::unexpected(QStringLiteral("Object with name '%1' not found under root '%2'")
+                                   .arg(name, root->objectName()));
   }
 
   for (QObject* obj : std::as_const(m_objects)) {
@@ -372,7 +372,8 @@ std::expected<QObject*, QString> ObjectRegistry::findByObjectNameExpected(const 
       return obj;
     }
   }
-  return std::unexpected(QStringLiteral("Object with name '%1' not found in registry").arg(name));
+  return qtPilot::unexpected(
+      QStringLiteral("Object with name '%1' not found in registry").arg(name));
 }
 
 QObject* ObjectRegistry::findByObjectName(const QString& name, QObject* root) {
@@ -587,9 +588,9 @@ QString ObjectRegistry::objectId(QObject* obj) {
   return id;
 }
 
-std::expected<QObject*, QString> ObjectRegistry::findByIdExpected(const QString& id) {
+qtPilot::expected<QObject*, QString> ObjectRegistry::findByIdExpected(const QString& id) {
   if (id.isEmpty()) {
-    return std::unexpected(QStringLiteral("Object identifier is empty"));
+    return qtPilot::unexpected(QStringLiteral("Object identifier is empty"));
   }
 
   std::unique_lock<std::recursive_mutex> lock(m_mutex);

@@ -167,21 +167,21 @@ void ModelNavigator::ensureFetched(QAbstractItemModel* model, const QModelIndex&
   }
 }
 
-std::expected<QModelIndex, int> ModelNavigator::pathToIndexExpected(QAbstractItemModel* model,
-                                                                    const QList<int>& path) {
+qtPilot::expected<QModelIndex, int> ModelNavigator::pathToIndexExpected(QAbstractItemModel* model,
+                                                                        const QList<int>& path) {
   if (!model) {
-    return std::unexpected(0);
+    return qtPilot::unexpected(0);
   }
   QModelIndex current;  // invalid = root
   for (int i = 0; i < path.size(); ++i) {
     ensureFetched(model, current);
     const int row = path[i];
     if (row < 0 || row >= model->rowCount(current)) {
-      return std::unexpected(i);
+      return qtPilot::unexpected(i);
     }
     current = model->index(row, 0, current);
     if (!current.isValid()) {
-      return std::unexpected(i);
+      return qtPilot::unexpected(i);
     }
   }
   return current;
@@ -199,11 +199,10 @@ QModelIndex ModelNavigator::pathToIndex(QAbstractItemModel* model, const QList<i
   return *res;
 }
 
-std::expected<QModelIndex, int> ModelNavigator::textPathToIndexExpected(QAbstractItemModel* model,
-                                                                        const QStringList& itemPath,
-                                                                        int role, int matchColumn) {
+qtPilot::expected<QModelIndex, int> ModelNavigator::textPathToIndexExpected(
+    QAbstractItemModel* model, const QStringList& itemPath, int role, int matchColumn) {
   if (!model) {
-    return std::unexpected(0);
+    return qtPilot::unexpected(0);
   }
   QModelIndex current;  // invalid = root
   for (int i = 0; i < itemPath.size(); ++i) {
@@ -222,7 +221,7 @@ std::expected<QModelIndex, int> ModelNavigator::textPathToIndexExpected(QAbstrac
       }
     }
     if (!matched) {
-      return std::unexpected(i);
+      return qtPilot::unexpected(i);
     }
   }
   return current;
@@ -240,14 +239,14 @@ QModelIndex ModelNavigator::textPathToIndex(QAbstractItemModel* model, const QSt
   return *res;
 }
 
-std::expected<void, QString> ModelNavigator::compileFindOptionsExpected(FindOptions& opts) {
+qtPilot::expected<void, QString> ModelNavigator::compileFindOptionsExpected(FindOptions& opts) {
   if (opts.match != MatchMode::Regex) {
     return {};
   }
   opts.compiledRegex.setPattern(opts.value);
   opts.compiledRegex.setPatternOptions(QRegularExpression::CaseInsensitiveOption);
   if (!opts.compiledRegex.isValid()) {
-    return std::unexpected(opts.compiledRegex.errorString());
+    return qtPilot::unexpected(opts.compiledRegex.errorString());
   }
   return {};
 }
@@ -336,13 +335,13 @@ QAbstractItemModel* ModelNavigator::resolveModel(QObject* obj) {
   return nullptr;
 }
 
-std::expected<QAbstractItemModel*, QString> ModelNavigator::resolveModelExpected(QObject* obj) {
+qtPilot::expected<QAbstractItemModel*, QString> ModelNavigator::resolveModelExpected(QObject* obj) {
   if (!obj) {
-    return std::unexpected(QStringLiteral("Target object is null"));
+    return qtPilot::unexpected(QStringLiteral("Target object is null"));
   }
   auto* model = resolveModel(obj);
   if (!model) {
-    return std::unexpected(
+    return qtPilot::unexpected(
         QStringLiteral(
             "Object '%1' of type '%2' is neither a QAbstractItemModel nor has an underlying model")
             .arg(obj->objectName(), QString::fromUtf8(obj->metaObject()->className())));
@@ -371,14 +370,14 @@ int ModelNavigator::resolveRoleName(QAbstractItemModel* model, const QString& ro
   return -1;
 }
 
-std::expected<int, QString> ModelNavigator::resolveRoleNameExpected(QAbstractItemModel* model,
-                                                                    const QString& roleName) {
+qtPilot::expected<int, QString> ModelNavigator::resolveRoleNameExpected(QAbstractItemModel* model,
+                                                                        const QString& roleName) {
   if (!model) {
-    return std::unexpected(QStringLiteral("Model is null"));
+    return qtPilot::unexpected(QStringLiteral("Model is null"));
   }
   int role = resolveRoleName(model, roleName);
   if (role < 0) {
-    return std::unexpected(QStringLiteral("Unknown role name: '%1'").arg(roleName));
+    return qtPilot::unexpected(QStringLiteral("Unknown role name: '%1'").arg(roleName));
   }
   return role;
 }

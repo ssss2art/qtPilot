@@ -3,9 +3,8 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/qtpilot_export.h"
-
-#include <expected>
 
 #include <QHostAddress>
 
@@ -52,7 +51,7 @@ QTPILOT_EXPORT NetworkExposure configuredExposure();
 /// @brief Monadically parse a string value into NetworkExposure.
 /// @param value The value to parse (case-insensitive, trimmed).
 /// @return NetworkExposure on success, or an error description on failure.
-QTPILOT_EXPORT std::expected<NetworkExposure, QString> parseExposure(const QString& value);
+QTPILOT_EXPORT qtPilot::expected<NetworkExposure, QString> parseExposure(const QString& value);
 
 /// @brief The address the WebSocket server should listen on.
 QTPILOT_EXPORT QHostAddress listenAddress();

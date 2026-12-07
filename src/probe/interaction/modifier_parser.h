@@ -3,10 +3,9 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
 #include "transport/jsonrpc_handler.h"
-
-#include <expected>
 
 #include <QJsonValue>
 #include <QString>
@@ -48,7 +47,7 @@ class QTPILOT_EXPORT ModifierParser {
   /// @param value The raw parameter value (may be undefined or null).
   /// @param methodName The JSON-RPC method, used in the error payload.
   /// @return The parsed flags on success, or JsonRpcException on failure.
-  static std::expected<Qt::KeyboardModifiers, JsonRpcException> parseExpected(
+  static qtPilot::expected<Qt::KeyboardModifiers, JsonRpcException> parseExpected(
       const QJsonValue& value, const QString& methodName);
 
   /// @brief The modifier names this parser accepts, lowercase and sorted.

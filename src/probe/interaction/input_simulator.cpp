@@ -49,16 +49,25 @@ void InputSimulator::mouseClickAt(QWidget* widget, MouseButton button, const QPo
     throw std::invalid_argument("mouseClickAt: widget cannot be null");
   }
 
+  // Every processEvents() below can run application code that deletes the
+  // widget (a deleteLater()'d popup), so the guard is taken before the first.
+  const QPointer<QWidget> guard(widget);
+
   // Ensure widget is visible and ready for input
   widget->activateWindow();
   widget->raise();
   QApplication::processEvents();
+  if (!guard) {
+    return;
+  }
   widget->setFocus();
   QApplication::processEvents();
+  if (!guard) {
+    return;
+  }
 
   // QTest::mouseClick() also treats QPoint(0, 0) as its centre sentinel, so
   // deliver the pair directly to preserve an explicit top-left position.
-  QPointer<QWidget> guard(widget);
   const Qt::MouseButton qtButton = toQtButton(button);
   const QPoint globalPos = widget->mapToGlobal(pos);
   QMouseEvent press(QEvent::MouseButtonPress, QPointF(pos), QPointF(globalPos), qtButton, qtButton,
@@ -84,12 +93,16 @@ void InputSimulator::mouseDoubleClick(QWidget* widget, MouseButton button, const
   // Use widget center if no position specified
   QPoint clickPos = pos.isNull() ? widget->rect().center() : pos;
 
+  const QPointer<QWidget> guard(widget);
+
   // Ensure widget is visible and ready for input
   widget->activateWindow();
   widget->raise();
   QApplication::processEvents();
+  if (!guard) {
+    return;
+  }
 
-  QPointer<QWidget> guard(widget);
   const Qt::MouseButton qtButton = toQtButton(button);
   const QPoint globalPos = widget->mapToGlobal(clickPos);
 
@@ -129,11 +142,12 @@ void InputSimulator::sendText(QWidget* widget, const QString& text,
     throw std::invalid_argument("sendText: widget cannot be null");
   }
 
+  const QPointer<QWidget> guard(widget);
+
   // Ensure widget has focus for keyboard input
   widget->setFocus();
   QApplication::processEvents();
 
-  QPointer<QWidget> guard(widget);
   for (const QChar ch : text) {
     if (!guard) {
       break;
@@ -179,8 +193,12 @@ void InputSimulator::sendKeySequence(QWidget* widget, const QString& sequence) {
                                 "'");
   }
 
+  const QPointer<QWidget> guard(widget);
   widget->setFocus();
   QApplication::processEvents();
+  if (!guard) {
+    return;
+  }
 
   // Only the first key combination is sent: a multi-chord sequence such as
   // "Ctrl+K, Ctrl+S" delivers Ctrl+K and reports success. Tracked as T11 in
@@ -199,10 +217,13 @@ void InputSimulator::sendKey(QWidget* widget, Qt::Key key, Qt::KeyboardModifiers
     throw std::invalid_argument("sendKey: widget cannot be null");
   }
 
+  const QPointer<QWidget> guard(widget);
   widget->setFocus();
   QApplication::processEvents();
+  if (!guard) {
+    return;
+  }
 
-  QPointer<QWidget> guard(widget);
   QKeyEvent press(QEvent::KeyPress, key, modifiers);
   QCoreApplication::sendEvent(widget, &press);
   if (!guard) {

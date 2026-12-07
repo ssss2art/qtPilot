@@ -3,9 +3,8 @@
 
 #pragma once
 
+#include "core/compat_expected.h"
 #include "core/probe.h"  // For QTPILOT_EXPORT
-
-#include <expected>
 
 #include <QHash>
 #include <QJsonArray>
@@ -79,9 +78,9 @@ class QTPILOT_EXPORT SignalMonitor : public QObject {
   /// @param signalName Signal name without parameters (e.g., "clicked").
   /// @param exclusive Create an independently owned connection rather than reuse one.
   /// @return Subscription ID, or SignalError on failure.
-  std::expected<QString, SignalError> subscribeExpected(const QString& objectId,
-                                                        const QString& signalName,
-                                                        bool exclusive = false);
+  qtPilot::expected<QString, SignalError> subscribeExpected(const QString& objectId,
+                                                            const QString& signalName,
+                                                            bool exclusive = false);
 
   /// @brief Unsubscribe from a signal (SIG-02).
   ///
