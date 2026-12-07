@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include <QAbstractEventDispatcher>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QKeyEvent>
@@ -16,6 +17,10 @@
 #include <QPointer>
 #include <QWheelEvent>
 #include <QWindow>
+
+#ifdef QTPILOT_HAS_GUI_PRIVATE
+#include <qpa/qwindowsysteminterface.h>
+#endif
 
 QT_BEGIN_NAMESPACE
 // QtGui's window-system key entry, exported for QTest, which declares it the same way
@@ -604,6 +609,42 @@ void InputSimulator::sendKeySequence(QWindow* window, const QString& sequence) {
 
 namespace {
 
+/// Run the event loop once, so a key's effects land before the call answers. A key can end an
+/// event loop (Escape on a modal dialog), which interrupts the dispatcher. On macOS the wake-up
+/// posted for the loop being ended is spent by this nested round, and an app that receives no other
+/// event (one that isn't in front) then sleeps in that loop with its posted events held back.
+/// Interrupting again posts another wake-up; a loop that was not ending just goes round once more.
+void letEffectsLand() {
+  QCoreApplication::processEvents();
+#ifdef Q_OS_MACOS
+  if (QAbstractEventDispatcher* dispatcher = QAbstractEventDispatcher::instance()) {
+    dispatcher->interrupt();
+  }
+#endif
+}
+
+/// Make @p window the application's focus window, where a keyboard's key arrives. Qt answers a
+/// key only there: the shortcut map and a Quick window's focus item ignore any other window. The
+/// change is reported as the platform plugin reports one, because asking the platform to activate
+/// the window is refused when the system won't bring the app to the front (a CI Mac's session).
+void giveKeyboardTo(QWindow* window) {
+  if (QGuiApplication::focusWindow() == window) {
+    return;
+  }
+#ifdef QTPILOT_HAS_GUI_PRIVATE
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  QWindowSystemInterface::handleFocusWindowChanged(window, Qt::OtherFocusReason);
+#else
+  QWindowSystemInterface::handleWindowActivated(window, Qt::OtherFocusReason);
+#endif
+  // In order, after the reports already queued: not every event dispatcher hands these on.
+  QWindowSystemInterface::sendWindowSystemEvents(QEventLoop::AllEvents);
+#else
+  window->requestActivate();
+#endif
+  letEffectsLand();
+}
+
 /// One key event into @p window, as the platform plugin delivers one: not a repeat, counted once.
 void deliverKey(QWindow* window, QEvent::Type type, Qt::Key key, Qt::KeyboardModifiers modifiers,
                 const QString& text) {
@@ -652,13 +693,14 @@ void InputSimulator::sendKeyThroughWindowSystem(QWindow* window, Qt::Key key,
   }
   const QString text = keyText(key, modifiers);
   QPointer<QWindow> guard(window);
+  giveKeyboardTo(window);
   deliverKey(window, QEvent::KeyPress, key, modifiers, text);
-  QCoreApplication::processEvents();
+  letEffectsLand();
   if (!guard) {
     return;  // the key closed its window, as Escape on a dialog does
   }
   deliverKey(window, QEvent::KeyRelease, key, modifiers, text);
-  QCoreApplication::processEvents();
+  letEffectsLand();
 }
 
 void InputSimulator::sendKeySequenceThroughWindowSystem(QWindow* window, const QString& sequence) {
@@ -682,6 +724,7 @@ void InputSimulator::sendTextThroughWindowSystem(QWindow* window, const QString&
     throw std::invalid_argument("sendTextThroughWindowSystem: window cannot be null");
   }
   QPointer<QWindow> guard(window);
+  giveKeyboardTo(window);
   for (const QChar ch : text) {
     if (!guard) {
       return;
@@ -694,7 +737,7 @@ void InputSimulator::sendTextThroughWindowSystem(QWindow* window, const QString&
     }
   }
   if (guard) {
-    QCoreApplication::processEvents();
+    letEffectsLand();
   }
 }
 

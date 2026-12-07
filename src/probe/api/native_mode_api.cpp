@@ -1001,14 +1001,27 @@ QJsonObject sendKeysThroughWindowSystem(QObject* obj, const QString& objectId,
   return reply;
 }
 
-/// Where a keyboard's key would go with nothing named: the focus window, else the active modal
-/// (an app that isn't in front has no focus window), else the first visible top-level window.
-QWindow* keyboardWindow() {
-  if (QWindow* focus = QGuiApplication::focusWindow()) {
-    return focus;
+/// Whether @p window is @p ancestor or opened from it (a dialog's own child window).
+bool isOrBelongsTo(const QWindow* window, const QWindow* ancestor) {
+  for (; window; window = window->parent(QWindow::IncludeTransients)) {
+    if (window == ancestor) {
+      return true;
+    }
   }
-  if (QGuiApplication::modalWindow()) {
-    return QGuiApplication::modalWindow();
+  return false;
+}
+
+/// Where a keyboard's key would go with nothing named: the modal window when one blocks the focus
+/// window (an app that isn't in front never hears that its dialog took the keyboard), else the
+/// focus window, else the first visible top-level window.
+QWindow* keyboardWindow() {
+  QWindow* focus = QGuiApplication::focusWindow();
+  QWindow* modal = QGuiApplication::modalWindow();
+  if (modal && !isOrBelongsTo(focus, modal)) {
+    return modal;
+  }
+  if (focus) {
+    return focus;
   }
   const auto windows = QGuiApplication::topLevelWindows();
   const auto shown = std::find_if(windows.cbegin(), windows.cend(),

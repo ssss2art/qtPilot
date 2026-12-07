@@ -172,6 +172,11 @@ if(Qt6_FOUND)
         endif()
     endif()
 
+    # Optional: QtGui's private headers, for the window system's focus report (a key sent
+    # through the window system goes to the focus window). Without them the probe asks the
+    # platform to activate the window, which a session that cannot come to the front refuses.
+    find_package(Qt6 COMPONENTS GuiPrivate QUIET)
+
     # Optional: Qt Quick/QML support
     if(QTPILOT_ENABLE_QML)
         find_package(Qt6 COMPONENTS Qml Quick QUIET)
@@ -244,6 +249,9 @@ else()
             message(FATAL_ERROR "Qt5::CorePrivate not found. Private headers are required for the probe.")
         endif()
     endif()
+
+    # Optional: QtGui's private headers (see the Qt 6 branch).
+    find_package(Qt5 COMPONENTS GuiPrivate QUIET)
 
     # Optional: Qt Quick/QML support
     if(QTPILOT_ENABLE_QML)

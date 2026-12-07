@@ -512,7 +512,24 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }} -LE admin
+        run: ctest --preset ${{ matrix.preset }} -LE admin --output-on-failure
+
+      # A Qt Test binary's report does not reach ctest's log on Windows: run the failed ones again
+      # and print what each wrote.
+      - name: Print the failed tests' reports
+        if: failure() && runner.os == 'Windows'
+        shell: bash
+        run: |
+          failed="$(find build -name LastTestsFailed.log | head -1)"
+          [ -n "$failed" ] || exit 0
+          sed 's/^[0-9]*://' "$failed" | while read -r name; do
+            exe="$(find build -name "$name.exe" | head -1)"
+            [ -n "$exe" ] || continue
+            echo "::group::$name"
+            QTPILOT_ENABLED=0 QT_QPA_PLATFORM=minimal "$exe" -o "$name.report.txt,txt" || true
+            grep -v '^PASS' "$name.report.txt" || true
+            echo "::endgroup::"
+          done
 
       - name: Set up uv for real-probe E2E
         if: runner.os == 'Linux' && matrix.qt == '6.10.0' && !matrix.extra_cmake && needs.plan.outputs.e2e == 'true'
